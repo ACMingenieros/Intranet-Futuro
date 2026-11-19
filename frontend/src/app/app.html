@@ -6,18 +6,28 @@
 
   <main class="content">
     @if (!token) {
-      <section class="login-panel" aria-labelledby="login-title">
-        <p class="eyebrow">Control de asistencia</p>
-        <h1 id="login-title">Ingresar al sistema</h1>
-        <p class="intro">Accede con tu cuenta de docente, operador o administrador.</p>
-        <form (ngSubmit)="ingresar()">
-          <label for="email">Correo electrónico</label>
-          <input id="email" name="email" type="email" autocomplete="username" [(ngModel)]="email" required />
-          <label for="password">Contraseña</label>
-          <input id="password" name="password" type="password" autocomplete="current-password" [(ngModel)]="password" required />
-          <button type="submit" class="primary-button" [disabled]="busy">{{ busy ? 'Ingresando…' : 'Ingresar' }}</button>
-        </form>
-      </section>
+      <div class="login-layout">
+        <section class="login-visual" aria-label="Academia Preuniversitaria Futuro">
+          <img src="/futuro.jpg" alt="Logo de la Academia Preuniversitaria Futuro" />
+          <div class="login-visual-copy"><span class="visual-rule"></span><p>Una academia conectada, una gestión más simple.</p></div>
+        </section>
+        <section class="login-panel" aria-labelledby="login-title">
+          <div class="login-panel-inner">
+            <p class="eyebrow">SIGA · Intranet académica</p>
+            <h1 id="login-title">Bienvenido de nuevo</h1>
+            <p class="intro">Ingresa para gestionar la asistencia de tus clases.</p>
+            <form novalidate (ngSubmit)="ingresar()">
+              <label for="email">Correo electrónico</label>
+              <input id="email" name="email" type="email" inputmode="email" placeholder="tu.correo@academia.pe" autocomplete="username" [(ngModel)]="email" />
+              <label for="password">Contraseña</label>
+              <input id="password" name="password" type="password" placeholder="Ingresa tu contraseña" autocomplete="current-password" [(ngModel)]="password" />
+              @if (error) { <p class="login-error" role="alert">{{ error }}</p> }
+              <button type="submit" class="primary-button login-submit" [disabled]="busy">{{ busy ? 'Ingresando…' : 'Ingresar al sistema' }}</button>
+            </form>
+            <p class="login-footnote">¿Necesitas acceso? Comunícate con administración.</p>
+          </div>
+        </section>
+      </div>
     } @else {
       <div class="page-heading">
         <div><p class="eyebrow">Operación académica</p><h1>Asistencia por clase</h1><p class="intro">Selecciona una clase y registra la asistencia con el método configurado.</p></div>
@@ -74,7 +84,7 @@
         }
       } @else { <section class="empty-state"><h2>Aún no hay clases</h2><p>Cuando se programe una clase en una de tus sedes, aparecerá aquí.</p></section> }
     }
-    @if (error) { <p class="feedback error" role="alert">{{ error }}</p> }
+    @if (error && token) { <p class="feedback error" role="alert">{{ error }}</p> }
     @if (mensaje) { <p class="feedback success" role="status">{{ mensaje }}</p> }
   </main>
 </div>

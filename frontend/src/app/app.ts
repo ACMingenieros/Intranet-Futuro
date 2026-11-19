@@ -51,10 +51,20 @@ export class App implements OnInit {
   }
 
   async ingresar(): Promise<void> {
-    this.busy = true; this.error = ''; this.mensaje = '';
+    this.error = ''; this.mensaje = '';
+    const email = this.email.trim();
+    if (!email || !this.password.trim()) {
+      this.error = 'Ingresa tu correo y contraseña para continuar.';
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      this.error = 'Ingresa un correo electrónico válido.';
+      return;
+    }
+    this.busy = true;
     try {
       const data = await this.api<TokenResponse>('/api/auth/login', 'POST', {
-        email: this.email, password: this.password,
+        email, password: this.password,
       });
       this.token = data.accessToken;
       this.password = '';
