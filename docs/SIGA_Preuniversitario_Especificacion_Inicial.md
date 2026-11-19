@@ -94,7 +94,7 @@ Centralizar la gestión académica y administrativa de la academia, reducir tare
 - **RF-018:** Gestionar el estado de las cuentas.
 - **RF-019:** Recuperar o restablecer credenciales.
 
-### 4.4 Control de asistencia QR
+### 4.4 Control de asistencia por QR o lista
 
 - **RF-020:** Escanear carnés mediante cámara o lector QR.
 - **RF-021:** Identificar la matrícula activa del estudiante.
@@ -105,6 +105,8 @@ Centralizar la gestión académica y administrativa de la academia, reducir tare
 - **RF-026:** Permitir justificaciones y correcciones autorizadas.
 - **RF-027:** Consultar y exportar reportes de asistencia.
 - **RF-028:** Generar eventos de notificación para padres.
+- **RF-028A:** Permitir al docente o auxiliar abrir la lista de estudiantes matriculados en una clase, marcar solo a quienes faltaron y confirmar el pase de lista. Al confirmar, los no marcados quedan presentes.
+- **RF-028B:** Registrar el método utilizado (`QR` o `LISTA`) y quién confirmó la asistencia, sin generar registros ni avisos mientras el pase de lista siga pendiente.
 
 ### 4.5 Notas y rendimiento
 
@@ -170,7 +172,7 @@ Centralizar la gestión académica y administrativa de la academia, reducir tare
 - **RN-10:** No se duplica asistencia para un estudiante en la misma clase.
 - **RN-11:** Correcciones requieren permiso y auditoría.
 - **RN-12:** Carnés perdidos pueden revocarse y reemplazarse sin perder historial.
-- **RN-13:** La falta se determina al terminar el plazo de registro, no al iniciar la clase.
+- **RN-13:** En modo QR, la falta se determina al cerrar la ventana de registro. En modo lista, se determina cuando el responsable confirma los estudiantes marcados como ausentes. Antes de ese cierre o confirmación, las asistencias siguen pendientes.
 - **RN-14:** Un QR estático puede compartirse; se exige supervisión o verificación visual, sin asumir que el escaneo demuestra identidad física.
 
 ### 5.3 Notas y simulacros
@@ -213,6 +215,8 @@ Centralizar la gestión académica y administrativa de la academia, reducir tare
 7. Se generan notificaciones conforme a las reglas y preferencias.
 
 **Decisión inicial:** un escaneo registra la asistencia del estudiante a una clase. Auxiliares o docentes autorizados operan el punto de escaneo y verifican visualmente la identidad con el carné y, cuando esté autorizada, la fotografía. La regla de horario y tolerancia se configura para las clases; el control de salida no está incluido en el MVP.
+
+**Alternativa por lista:** el docente o auxiliar abre el grupo y la clase correspondiente, marca únicamente a los estudiantes ausentes y confirma. En ese momento, el sistema registra `FALTA` para los marcados y `PRESENTE` para los demás matriculados en esa clase. La lista no se considera cerrada si el responsable no confirma, y se muestra un resumen antes de guardar. Cada clase usa un método de pase (`QR` o `LISTA`) para evitar registros contradictorios; las correcciones posteriores requieren permiso y auditoría.
 
 ### 6.3 Registro y publicación de notas
 
@@ -399,7 +403,9 @@ Estos valores son **metas preliminares**, no resultados de pruebas ni compromiso
 
 - Cada estudiante puede tener como máximo un registro por clase y matrícula activa. Reescaneos de la misma clase no duplican la asistencia.
 - Auxiliares o docentes autorizados realizan el escaneo en un punto asociado a una sede. El backend valida credencial activa, matrícula, sede, clase y ventana horaria.
-- La tardanza se determina con el horario y tolerancia configurados para la clase. La falta se determina al terminar la ventana de registro de esa clase.
+- Como alternativa, el responsable puede elegir el pase por lista para una clase: se muestra el padrón de matriculados, marca solo las faltas y confirma. Los no marcados se registran presentes al confirmar; antes de confirmar, nadie adquiere estado definitivo ni se envían avisos.
+- Cada clase usa un método de pase (`QR` o `LISTA`). El método y el responsable quedan registrados; cambiar un resultado confirmado requiere corrección autorizada con auditoría.
+- La tardanza se determina automáticamente con el horario y tolerancia en el modo QR. En el pase por lista, una tardanza requiere una marca explícita o corrección autorizada; no se infiere de los no marcados. La falta en modo QR se determina al terminar la ventana de registro.
 - El control de salida no forma parte de la decisión actual; se reconsiderará si la operación lo requiere.
 
 ### 14.2 Decisiones para notas, comunicaciones y migración
