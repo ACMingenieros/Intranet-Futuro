@@ -55,6 +55,21 @@ public class AsistenciaService {
     }
 
     @Transactional(readOnly = true)
+    public List<ClaseResponse> listarClases(UUID actorId) {
+        Usuario actor = users.findById(actorId).filter(Usuario::isActivo)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
+        if ("ADMIN".equals(actor.getRol())) {
+            return clases.findAll().stream().map(ClaseResponse::from).toList();
+        }
+        if (!"DOCENTE".equals(actor.getRol()) && !"OPERADOR".equals(actor.getRol())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        List<UUID> sedeIds = asignaciones.findSedeIdsVigentes(actorId);
+        return sedeIds.isEmpty() ? List.of() : clases.findByGrupoSedeIdInOrderByInicioDesc(sedeIds)
+                .stream().map(ClaseResponse::from).toList();
+    }
+
+    @Transactional(readOnly = true)
     public List<ListaItemResponse> lista(UUID claseId, UUID actorId) {
         Clase clase = clases.findById(claseId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Clase inexistente"));

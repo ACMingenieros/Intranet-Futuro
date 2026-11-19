@@ -38,6 +38,11 @@ public class AsistenciaController {
         return asistencia.crearClase(request, UUID.fromString(jwt.getSubject()));
     }
 
+    @GetMapping("/api/clases")
+    public List<ClaseResponse> listarClases(@AuthenticationPrincipal Jwt jwt) {
+        return asistencia.listarClases(UUID.fromString(jwt.getSubject()));
+    }
+
     @GetMapping("/api/clases/{claseId}/lista")
     public List<ListaItemResponse> lista(@PathVariable UUID claseId, @AuthenticationPrincipal Jwt jwt) {
         return asistencia.lista(claseId, UUID.fromString(jwt.getSubject()));

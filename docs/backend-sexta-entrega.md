@@ -6,6 +6,7 @@ La migración V7 incorpora `grupo`, `clase`, `clase_matricula`, `credencial_qr` 
 |---|---|---|---|
 | POST | `/api/grupos` | ADMIN | Crea grupo para sede, período y ciclo. |
 | PUT | `/api/matriculas/{id}/grupo/{id}` | ADMIN | Asigna una matrícula compatible a un grupo; no reemplaza una asignación previa. |
+| GET | `/api/clases` | ADMIN o DOCENTE/OPERADOR | Lista clases de las sedes autorizadas. |
 | POST | `/api/clases` | ADMIN o DOCENTE/OPERADOR de la sede | Crea clase con inicio, fin, tolerancia y método; fija el padrón. |
 | GET | `/api/clases/{id}/lista` | Operador autorizado | Devuelve estudiantes y estados `PENDIENTE` o definitivos. |
 | POST | `/api/clases/{id}/confirmar-lista` | Operador autorizado | Recibe `{"faltas":["<matriculaId>"]}`. Guarda `FALTA` para los marcados y `PRESENTE` para los demás. |
@@ -15,7 +16,7 @@ La migración V7 incorpora `grupo`, `clase`, `clase_matricula`, `credencial_qr` 
 
 En modo lista no se guarda ninguna asistencia antes de confirmar. Solo se aceptan identificadores del padrón de esa clase. En modo QR, los reescaneos se rechazan. El cierre y los escaneos bloquean la clase en la transacción para evitar cierres o registros simultáneos contradictorios. Se registra quién cerró la clase y quién creó cada asistencia.
 
-El backend está listo para una interfaz con casillas de faltas y un lector de QR. Aún faltan la pantalla Angular, la imagen imprimible del carné, la verificación visual con fotografía, la asignación de docentes a grupos/cursos, correcciones justificadas con auditoría y notificaciones. Por ahora, un docente u operador asignado a la sede puede operar cualquier grupo de esa sede. El cambio de grupo de una matrícula sigue pendiente de un flujo con historial.
+Angular ya presenta inicio de sesión, selector de clases, padrón, casillas para marcar únicamente faltas, resumen previo a la confirmación y un campo para lectores QR que escriben el token como teclado. Aún faltan la lectura con cámara, la imagen imprimible del carné, la verificación visual con fotografía, la asignación de docentes a grupos/cursos, correcciones justificadas con auditoría y notificaciones. Por ahora, un docente u operador asignado a la sede puede operar cualquier grupo de esa sede. El cambio de grupo de una matrícula sigue pendiente de un flujo con historial.
 
 ## Comprobación manual
 
