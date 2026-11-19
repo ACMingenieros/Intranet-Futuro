@@ -4,8 +4,6 @@ import { FormsModule } from '@angular/forms';
 
 type View = 'resumen' | 'organizacion' | 'estudiantes' | 'apoderados' | 'matriculas' | 'personal' |
   'asistencias' | 'academico' | 'simulacros' | 'comunicaciones' | 'portales' | 'reportes' | 'configuracion';
-type AttendanceMode = 'lista' | 'qr';
-type PortalMode = 'estudiante' | 'apoderado';
 
 interface NavChild { id: string; label: string; }
 interface NavModule { id: View; label: string; number: string; children: NavChild[]; }
@@ -22,8 +20,6 @@ interface ExamResult { examId: string; student: string; document: string; type: 
 export class App {
   preview = false;
   view: View = 'resumen';
-  attendanceMode: AttendanceMode = 'lista';
-  portalMode: PortalMode = 'estudiante';
   selectedSede = 'Todas las sedes';
   search = '';
   mobileMenu = false;
@@ -151,8 +147,6 @@ export class App {
     this.view = view;
     this.submodule = submodule ?? this.navigation.find(item => item.id === view)!.children[0].id;
     this.expandedModule = view;
-    if (view === 'asistencias') this.attendanceMode = this.submodule === 'qr' ? 'qr' : 'lista';
-    if (view === 'portales') this.portalMode = this.submodule === 'apoderado' ? 'apoderado' : 'estudiante';
     this.search = ''; this.mobileMenu = false; this.modal = '';
   }
   toggleAbsent(id: string, event: Event): void {

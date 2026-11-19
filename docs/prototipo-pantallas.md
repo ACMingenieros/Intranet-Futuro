@@ -2,7 +2,7 @@
 
 La fase actual prioriza la revisión visual y los flujos de navegación del frontend. Angular usa exclusivamente datos ficticios incluidos en el proyecto. El botón «Explorar prototipo» abre la vista previa sin autenticar ni llamar a la API.
 
-El panel usa una paleta cálida de tonos neutros. La barra lateral usa un rojo inspirado en el logo institucional, con iconos en módulos y submódulos desplegables. Al seleccionar un submódulo se actualiza la ruta visual dentro de la vista previa. Organización tiene pantallas diferenciadas para Sedes, Períodos y ciclos, y Grupos y horarios. Están disponibles además estudiantes, apoderados, matrículas, personal, asistencia, gestión académica, Mataderos, comunicaciones, portales, reportes y configuración. Algunas de estas secciones todavía comparten una pantalla general del módulo. Los botones de alta muestran un formulario de muestra sin guardado.
+El panel usa una paleta cálida de tonos neutros. La barra lateral usa un rojo inspirado en el logo institucional, con iconos en módulos y submódulos desplegables. Cada submódulo abre una vista diferenciada con contenido de ejemplo acorde a su función. Esto incluye Organización, Estudiantes, Apoderados, Matrículas, Personal, Asistencia, Gestión académica, Mataderos, Comunicaciones, Portales, Reportes y Configuración. Los botones de alta muestran un formulario de muestra sin guardado.
 
 ## Mataderos
 
