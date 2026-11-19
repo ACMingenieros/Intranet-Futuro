@@ -57,6 +57,25 @@ export class App {
     { id: 'configuracion', label: 'Configuración', number: '13', children: [{ id: 'parametros', label: 'Parámetros' }, { id: 'auditoria', label: 'Auditoría' }, { id: 'integraciones', label: 'Integraciones' }] },
   ];
 
+  readonly moduleIcons: Record<View, string> = {
+    resumen: 'home', organizacion: 'building', estudiantes: 'users', apoderados: 'heart',
+    matriculas: 'clipboard', personal: 'shield', asistencias: 'check', academico: 'book',
+    simulacros: 'target', comunicaciones: 'message', portales: 'monitor', reportes: 'chart',
+    configuracion: 'settings',
+  };
+
+  readonly childIcons: Record<string, string> = {
+    general: 'chart', sedes: 'building', periodos: 'calendar', grupos: 'users',
+    fichas: 'id', carnes: 'qr', directorio: 'users', vinculos: 'heart',
+    inscripciones: 'clipboard', traslados: 'arrows', importacion: 'upload',
+    usuarios: 'users', roles: 'shield', lista: 'check', qr: 'qr', justificaciones: 'file',
+    cursos: 'book', evaluaciones: 'file', programacion: 'calendar', resultados: 'chart',
+    puntajes: 'target', ranking: 'trophy', importar: 'upload', comunicados: 'message',
+    notificaciones: 'bell', estudiante: 'id', apoderado: 'heart', asistencia: 'check',
+    rendimiento: 'chart', comparativas: 'arrows', parametros: 'settings',
+    auditoria: 'shield', integraciones: 'monitor',
+  };
+
   readonly mataderos: Matadero[] = [
     { id: 'MAT-01', title: 'Matadero de diagnóstico 01', cycle: '2027-I', date: '04 ene 2027', questions: 100, alternatives: 5, status: 'Publicado' },
     { id: 'MAT-02', title: 'Matadero general 02', cycle: '2027-I', date: '18 ene 2027', questions: 100, alternatives: 5, status: 'En revisión' },
