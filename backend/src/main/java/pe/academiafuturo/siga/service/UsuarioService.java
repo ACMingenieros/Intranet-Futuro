@@ -16,7 +16,11 @@ import pe.academiafuturo.siga.repository.UsuarioSedeRepository;
 
 @Service
 public class UsuarioService {
-    private static final Set<String> ROLES_PERSONAL = Set.of("COORDINADOR", "SECRETARIA", "DOCENTE", "OPERADOR");
+    private static final Set<String> ROLES_USUARIO = Set.of(
+            "ADMIN", "COORDINADOR", "SECRETARIA", "DOCENTE", "OPERADOR", "TRABAJADOR",
+            "ESTUDIANTE", "APODERADO");
+    private static final Set<String> ROLES_CON_SEDE = Set.of(
+            "COORDINADOR", "SECRETARIA", "DOCENTE", "OPERADOR", "TRABAJADOR");
     private final UsuarioRepository users;
     private final SedeRepository sedes;
     private final UsuarioSedeRepository assignments;
@@ -31,11 +35,12 @@ public class UsuarioService {
     }
 
     @Transactional
-    public Usuario crear(String email, String password, String rol) {
+    public Usuario crear(String email, String password, String rol, UUID actorId) {
+        administradorActivo(actorId);
         String normalizedEmail = email.trim().toLowerCase();
         String normalizedRole = rol.trim().toUpperCase();
-        if (!ROLES_PERSONAL.contains(normalizedRole)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Rol de personal no permitido");
+        if (!ROLES_USUARIO.contains(normalizedRole)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Rol no permitido");
         }
         if (users.existsByEmailIgnoreCase(normalizedEmail)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El usuario ya existe");
@@ -45,18 +50,16 @@ public class UsuarioService {
 
     @Transactional
     public UsuarioSede asignar(UUID usuarioId, UUID sedeId, UUID actorId) {
-        Usuario actor = users.findById(actorId)
-                .filter(u -> u.isActivo() && "ADMIN".equals(u.getRol()))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
+        Usuario actor = administradorActivo(actorId);
         Usuario user = users.findById(usuarioId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario inexistente"));
+        if (!ROLES_CON_SEDE.contains(user.getRol())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Este rol no usa asignaciones directas de sede");
+        }
         var sede = sedes.findById(sedeId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Sede inexistente"));
         if (!user.isActivo() || !sede.isActivo()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Usuario o sede inactivos");
-        }
-        if ("ADMIN".equals(user.getRol())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El administrador tiene alcance global");
         }
         if (assignments.existsByUsuarioIdAndSedeIdAndRevocadoEnIsNull(usuarioId, sedeId)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "La asignacion ya existe");
@@ -66,9 +69,7 @@ public class UsuarioService {
 
     @Transactional
     public void revocar(UUID usuarioId, UUID sedeId, UUID actorId) {
-        Usuario actor = users.findById(actorId)
-                .filter(u -> u.isActivo() && "ADMIN".equals(u.getRol()))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
+        Usuario actor = administradorActivo(actorId);
         UsuarioSede assignment = assignments.findByUsuarioIdAndSedeIdAndRevocadoEnIsNull(usuarioId, sedeId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Asignacion inexistente"));
         assignment.revocar(actor);
@@ -80,5 +81,11 @@ public class UsuarioService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario inexistente");
         }
         return assignments.findByUsuarioIdOrderByAsignadoEnDesc(usuarioId);
+    }
+
+    private Usuario administradorActivo(UUID actorId) {
+        return users.findById(actorId)
+                .filter(u -> u.isActivo() && "ADMIN".equals(u.getRol()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
     }
 }

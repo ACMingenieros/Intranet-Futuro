@@ -21,8 +21,10 @@ public class UsuarioController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public UsuarioResponse crear(@Valid @RequestBody CrearUsuarioRequest request) {
-        return UsuarioResponse.from(service.crear(request.email(), request.password(), request.rol()));
+    public UsuarioResponse crear(@Valid @RequestBody CrearUsuarioRequest request,
+                                 @AuthenticationPrincipal Jwt jwt) {
+        return UsuarioResponse.from(service.crear(request.email(), request.password(), request.rol(),
+                UUID.fromString(jwt.getSubject())));
     }
 
     @PostMapping("/{usuarioId}/sedes/{sedeId}")

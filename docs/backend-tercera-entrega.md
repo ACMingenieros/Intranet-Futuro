@@ -1,10 +1,12 @@
 # Backend — tercera entrega: personal y sedes autorizadas
 
-El administrador puede crear cuentas de personal con los roles `COORDINADOR`, `SECRETARIA`, `DOCENTE` y `OPERADOR`. Las cuentas requieren contraseña de al menos 12 caracteres; se guarda su hash BCrypt. La creación de cuentas de estudiantes y apoderados queda para sus módulos respectivos.
+El administrador puede crear cuentas con los roles `ADMIN`, `COORDINADOR`, `SECRETARIA`, `DOCENTE`, `OPERADOR`, `TRABAJADOR`, `ESTUDIANTE` y `APODERADO`. Las cuentas requieren contraseña de al menos 12 caracteres; se guarda su hash BCrypt. La creación comprueba que el administrador siga activo en la base de datos.
+
+Las asignaciones directas a sedes corresponden a `COORDINADOR`, `SECRETARIA`, `DOCENTE`, `OPERADOR` y `TRABAJADOR`. `ADMIN` tiene alcance global. La sede de estudiantes y apoderados se obtendrá de matrícula y vínculo familiar, respectivamente; esos modelos aún no existen. Crear su cuenta permite autenticarse, pero todavía no les da acceso a expedientes, notas o información familiar. La cuenta de acceso `usuario` permanece separada de `persona`, según el modelo conceptual.
 
 | Método | Ruta | Acceso | Resultado |
 |---|---|---|---|
-| POST | `/api/usuarios` | ADMIN | Crea una cuenta de personal. |
+| POST | `/api/usuarios` | ADMIN | Crea una cuenta administrativa, de personal, estudiante o apoderado. |
 | POST | `/api/usuarios/{usuarioId}/sedes/{sedeId}` | ADMIN | Asigna una sede activa al usuario activo. |
 | DELETE | `/api/usuarios/{usuarioId}/sedes/{sedeId}` | ADMIN | Revoca la asignación vigente. |
 | GET | `/api/usuarios/{usuarioId}/sedes` | ADMIN | Muestra asignaciones vigentes y revocadas. |
