@@ -1,8 +1,11 @@
 package pe.academiafuturo.siga.controller;
 
 import java.util.List;
+import java.util.UUID;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import pe.academiafuturo.siga.dto.CrearSedeRequest;
 import pe.academiafuturo.siga.dto.SedeResponse;
@@ -16,8 +19,11 @@ public class SedeController {
     public SedeController(SedeService service) { this.service = service; }
 
     @GetMapping
-    public List<SedeResponse> listar() {
-        return service.listar().stream().map(SedeResponse::from).toList();
+    public List<SedeResponse> listar(@AuthenticationPrincipal Jwt jwt) {
+        var sedes = "ADMIN".equals(jwt.getClaimAsString("scope"))
+                ? service.listar()
+                : service.listarAutorizadas(UUID.fromString(jwt.getSubject()));
+        return sedes.stream().map(SedeResponse::from).toList();
     }
 
     @PostMapping

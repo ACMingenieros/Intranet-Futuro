@@ -15,7 +15,7 @@ El backend valida el JWT firmado y la base de datos aplica la unicidad del códi
 
 Flyway aplica `V1__identity_and_sedes.sql` al iniciar. La cuenta administrativa inicial se crea solo cuando la tabla `usuario` está vacía, usando `BOOTSTRAP_ADMIN_EMAIL` y `BOOTSTRAP_ADMIN_PASSWORD` de `.env`. El secreto de firma está en `JWT_SECRET`. Los valores reales no se versionan.
 
-La renovación revocable y el cierre de sesión están descritos en `backend-segunda-entrega.md`. La asignación de usuarios a sedes, los permisos por sede y la auditoría siguen pendientes. Por ahora, la API admite un único rol administrativo y la lista de sedes queda restringida a ese rol.
+La renovación revocable y el cierre de sesión están descritos en `backend-segunda-entrega.md`. La creación de personal, asignación de sedes y filtrado de la lista de sedes están descritos en `backend-tercera-entrega.md`. Los permisos por recurso y la auditoría siguen pendientes.
 
 ## Comprobación manual
 

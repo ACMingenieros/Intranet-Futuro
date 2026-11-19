@@ -10,7 +10,7 @@ El inicio de sesión devuelve un JWT de acceso de 15 minutos y establece una coo
 
 `refresh` y `logout` exigen un encabezado `Origin` que coincida exactamente con `FRONTEND_ORIGIN`. El frontend debe enviar credenciales de navegador en estas solicitudes. `REFRESH_COOKIE_SECURE=false` permite desarrollo HTTP local; en producción se debe configurar `true` y servir por HTTPS. La migración Flyway V2 crea la tabla de sesiones y V3 ajusta el tipo del hash para la validación del esquema.
 
-El cierre de sesión impide renovar la sesión. Un JWT de acceso ya emitido sigue válido hasta su vencimiento, como máximo 15 minutos. La asignación de usuarios a sedes y la autorización por sede siguen pendientes.
+El cierre de sesión impide renovar la sesión. Un JWT de acceso ya emitido sigue válido hasta su vencimiento, como máximo 15 minutos. La asignación y el filtrado de sedes se desarrollaron en la tercera entrega; la autorización por recurso sigue pendiente.
 
 ## Comprobación manual
 
