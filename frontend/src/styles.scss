@@ -11,18 +11,22 @@ html, body { margin: 0; width: 100%; min-height: 100%; }
 .sidebar nav { display: block; }
 .nav-group { margin: .5rem .75rem .6rem; color: #ffd2b8; font-size: .65rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
 .nav-module { margin-bottom: .15rem; }
-.module-button { display: flex; align-items: center; gap: .7rem; width: 100%; min-height: 2.65rem; padding: .5rem .65rem; color: #ffede4; background: transparent; border: 0; border-radius: .5rem; text-align: left; font-size: .81rem; font-weight: 700; cursor: pointer; }
+.module-button { display: flex; align-items: center; gap: .7rem; width: 100%; min-height: 2.65rem; padding: .5rem .65rem; color: #ffede4; background: transparent; border: 0; border-radius: .5rem; text-align: left; font-size: .81rem; font-weight: 700; cursor: pointer; transition: background-color .22s ease, color .22s ease, box-shadow .22s ease; }
 .module-button:hover { color: #fff; background: #ffffff1d; }
 .module-button.active { color: #9d2a15; background: #fff9f5; box-shadow: 0 3px 10px #5b160d2b; }
 .module-label { flex: 1; }
 .nav-icon { flex: none; width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.module-chevron { margin-left: auto; color: inherit; font-size: 1.1rem; transition: transform .18s; }
+.module-chevron { margin-left: auto; color: inherit; font-size: 1.1rem; transition: transform .28s cubic-bezier(.22, 1, .36, 1); }
 .module-chevron.open { transform: rotate(180deg); }
+.submodule-panel { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .32s cubic-bezier(.22, 1, .36, 1), opacity .2s ease; }
+.submodule-panel.open { grid-template-rows: 1fr; opacity: 1; }
+.submodule-panel-inner { min-height: 0; overflow: hidden; }
 .submodule-list { display: grid; gap: .1rem; margin: .2rem 0 .45rem 1.16rem; padding-left: .55rem; border-left: 1px solid #ffffff55; }
 .submodule-button { display: flex; align-items: center; gap: .55rem; min-height: 2.2rem; padding: .4rem .55rem; color: #ffe0d1; background: transparent; border: 0; border-radius: .35rem; text-align: left; font-size: .75rem; cursor: pointer; }
 .child-icon { width: .92rem; height: .92rem; stroke-width: 1.7; }
 .submodule-button:hover { color: #fff; background: #ffffff1b; }
 .submodule-button.active { color: #fff; background: #791e0e; font-weight: 800; }
+@media (prefers-reduced-motion: reduce) { .submodule-panel, .module-button, .module-chevron { transition: none; } }
 .sidebar-bottom { margin-top: auto; padding: 1.5rem .7rem .25rem; color: #ffddcd; font-size: .7rem; }
 .demo-dot { display: inline-block; width: .45rem; height: .45rem; margin-right: .35rem; background: #e7a121; border-radius: 50%; }
 .workspace-main { min-width: 0; }

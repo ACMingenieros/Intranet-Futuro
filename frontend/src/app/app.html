@@ -53,14 +53,16 @@
         <p class="nav-group">Módulos</p>
         @for (item of navigation; track item.id) {
           <div class="nav-module">
-            <button type="button" class="module-button" [class.active]="view === item.id" [attr.aria-expanded]="expandedModule === item.id" (click)="toggleModule(item.id)"><svg class="nav-icon" aria-hidden="true"><use [attr.href]="'#icon-' + moduleIcons[item.id]" /></svg><span class="module-label">{{ item.label }}</span><span class="module-chevron" [class.open]="expandedModule === item.id" aria-hidden="true">⌄</span></button>
-            @if (expandedModule === item.id) {
-              <div class="submodule-list">
-                @for (child of item.children; track child.id) {
-                  <button type="button" class="submodule-button" [class.active]="view === item.id && submodule === child.id" [attr.aria-current]="view === item.id && submodule === child.id ? 'page' : null" (click)="navigate(item.id, child.id)"><svg class="nav-icon child-icon" aria-hidden="true"><use [attr.href]="'#icon-' + childIcons[child.id]" /></svg><span>{{ child.label }}</span></button>
-                }
+            <button type="button" class="module-button" [class.active]="view === item.id" [attr.aria-expanded]="expandedModule === item.id" [attr.aria-controls]="'submodules-' + item.id" (click)="toggleModule(item.id)"><svg class="nav-icon" aria-hidden="true"><use [attr.href]="'#icon-' + moduleIcons[item.id]" /></svg><span class="module-label">{{ item.label }}</span><span class="module-chevron" [class.open]="expandedModule === item.id" aria-hidden="true">⌄</span></button>
+            <div class="submodule-panel" [class.open]="expandedModule === item.id" [attr.aria-hidden]="expandedModule !== item.id" [attr.inert]="expandedModule === item.id ? null : ''" [id]="'submodules-' + item.id">
+              <div class="submodule-panel-inner">
+                <div class="submodule-list">
+                  @for (child of item.children; track child.id) {
+                    <button type="button" class="submodule-button" [class.active]="view === item.id && submodule === child.id" [attr.aria-current]="view === item.id && submodule === child.id ? 'page' : null" (click)="navigate(item.id, child.id)"><svg class="nav-icon child-icon" aria-hidden="true"><use [attr.href]="'#icon-' + childIcons[child.id]" /></svg><span>{{ child.label }}</span></button>
+                  }
+                </div>
               </div>
-            }
+            </div>
           </div>
         }
       </nav>
