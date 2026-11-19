@@ -39,4 +39,4 @@ docker compose --profile admin up --build -d
 
 El frontend sirve el proyecto Angular en modo desarrollo y enruta `/api` hacia Spring Boot. El backend se ejecuta desde un JAR construido en la imagen. Tras cambios de código del backend, reconstruya la imagen con `docker compose up --build -d`.
 
-El proyecto incluye las dependencias para JWT, JPA y Flyway, pero aún no implementa los flujos de acceso ni el esquema académico. Véase `docs/` para la especificación y los umbrales de rendimiento.
+El backend ya incluye inicio de sesión JWT y lectura/creación de sedes. La cuenta inicial usa las variables `BOOTSTRAP_ADMIN_EMAIL` y `BOOTSTRAP_ADMIN_PASSWORD` de `.env`. Véase `docs/backend-primera-entrega.md` para rutas y alcance; los demás módulos siguen la especificación de `docs/`.
