@@ -1,23 +1,14 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit } from '@angular/core';
+import { Component } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
-interface TokenResponse { accessToken: string; }
-interface Clase {
-  id: string;
-  grupoId: string;
-  inicio: string;
-  fin: string;
-  metodo: 'LISTA' | 'QR';
-  estado: 'PENDIENTE' | 'CERRADA';
-}
-interface ListaItem {
-  matriculaId: string;
-  estudianteId: string;
-  nombres: string;
-  apellidos: string;
-  estado: 'PENDIENTE' | 'PRESENTE' | 'TARDE' | 'FALTA';
-}
+type View = 'resumen' | 'organizacion' | 'estudiantes' | 'apoderados' | 'matriculas' | 'personal' |
+  'asistencias' | 'academico' | 'simulacros' | 'comunicaciones' | 'portales' | 'reportes' | 'configuracion';
+type AttendanceMode = 'lista' | 'qr';
+type PortalMode = 'estudiante' | 'apoderado';
+
+interface NavItem { id: View; label: string; icon: string; group: string; }
+interface Student { id: string; name: string; document: string; group: string; cycle: string; sede: string; status: string; }
 
 @Component({
   selector: 'app-root',
@@ -25,143 +16,83 @@ interface ListaItem {
   styleUrl: './app.scss',
   templateUrl: './app.html',
 })
-export class App implements OnInit {
-  email = '';
-  password = '';
-  token = '';
-  clases: Clase[] = [];
-  claseId = '';
-  lista: ListaItem[] = [];
-  ausentes = new Set<string>();
-  qr = '';
-  busy = false;
-  confirmando = false;
-  mensaje = '';
-  error = '';
+export class App {
+  preview = false;
+  view: View = 'resumen';
+  attendanceMode: AttendanceMode = 'lista';
+  portalMode: PortalMode = 'estudiante';
+  selectedSede = 'Todas las sedes';
+  search = '';
+  mobileMenu = false;
+  modal = '';
+  absent = new Set<string>(['EST-004']);
 
-  get clase(): Clase | undefined { return this.clases.find(c => c.id === this.claseId); }
-  get presentes(): number { return this.lista.length - this.ausentes.size; }
+  readonly navigation: NavItem[] = [
+    { id: 'resumen', label: 'Resumen', icon: '▦', group: 'Inicio' },
+    { id: 'organizacion', label: 'Organización', icon: '⌂', group: 'Gestión' },
+    { id: 'estudiantes', label: 'Estudiantes', icon: '◉', group: 'Gestión' },
+    { id: 'apoderados', label: 'Apoderados', icon: '♧', group: 'Gestión' },
+    { id: 'matriculas', label: 'Matrículas', icon: '▤', group: 'Gestión' },
+    { id: 'personal', label: 'Personal y accesos', icon: '♙', group: 'Gestión' },
+    { id: 'asistencias', label: 'Asistencia', icon: '✓', group: 'Académico' },
+    { id: 'academico', label: 'Notas y cursos', icon: '▥', group: 'Académico' },
+    { id: 'simulacros', label: 'Simulacros', icon: '◎', group: 'Académico' },
+    { id: 'comunicaciones', label: 'Comunicaciones', icon: '✉', group: 'Académico' },
+    { id: 'portales', label: 'Portales', icon: '◇', group: 'Consulta' },
+    { id: 'reportes', label: 'Reportes', icon: '▧', group: 'Consulta' },
+    { id: 'configuracion', label: 'Configuración', icon: '⚙', group: 'Sistema' },
+  ];
 
-  async ngOnInit(): Promise<void> {
-    try {
-      const data = await this.api<TokenResponse>('/api/auth/refresh', 'POST');
-      this.token = data.accessToken;
-      await this.cargarClases();
-    } catch { this.token = ''; }
+  readonly students: Student[] = [
+    { id: 'EST-001', name: 'Camila Torres Salazar', document: '74291836', group: 'Intensivo A', cycle: '2027-I', sede: 'Centro', status: 'Activa' },
+    { id: 'EST-002', name: 'Diego Ramírez Vega', document: '71826495', group: 'Intensivo A', cycle: '2027-I', sede: 'Centro', status: 'Activa' },
+    { id: 'EST-003', name: 'Valeria Chávez León', document: '76382914', group: 'Semestral B', cycle: '2027-I', sede: 'Norte', status: 'Activa' },
+    { id: 'EST-004', name: 'Mateo Quispe Rojas', document: '73518642', group: 'Intensivo A', cycle: '2027-I', sede: 'Centro', status: 'Activa' },
+    { id: 'EST-005', name: 'Lucía Mendoza Flores', document: '74829531', group: 'Semestral B', cycle: '2027-I', sede: 'Norte', status: 'Pendiente' },
+  ];
+
+  readonly guardians = [
+    { name: 'María Salazar Paredes', document: '40912568', students: 'Camila Torres Salazar', phone: '999 000 123', status: 'Autorizada' },
+    { name: 'Rosa Vega Medina', document: '41823579', students: 'Diego Ramírez Vega', phone: '999 000 456', status: 'Autorizada' },
+    { name: 'Elena Rojas Huamán', document: '42156783', students: 'Mateo Quispe Rojas', phone: '999 000 789', status: 'Pendiente' },
+  ];
+
+  readonly staff = [
+    { name: 'Ana Paredes', role: 'Administradora', sede: 'Todas', status: 'Activo' },
+    { name: 'Jorge Medina', role: 'Docente', sede: 'Centro', status: 'Activo' },
+    { name: 'Carla Huamán', role: 'Secretaría', sede: 'Norte', status: 'Activo' },
+    { name: 'Luis Herrera', role: 'Operador de asistencia', sede: 'Centro', status: 'Activo' },
+  ];
+
+  readonly classes = [
+    { time: '07:30 – 09:00', course: 'Razonamiento matemático', group: 'Intensivo A', room: 'Aula 204', teacher: 'Jorge Medina', mode: 'Lista', status: 'En curso' },
+    { time: '09:15 – 10:45', course: 'Comprensión lectora', group: 'Semestral B', room: 'Aula 103', teacher: 'Patricia León', mode: 'QR', status: 'Programada' },
+    { time: '11:00 – 12:30', course: 'Física', group: 'Intensivo A', room: 'Laboratorio', teacher: 'Jorge Medina', mode: 'QR', status: 'Programada' },
+  ];
+
+  readonly communications = [
+    { title: 'Inicio del ciclo 2027-I', audience: 'Todos los estudiantes', channel: 'WhatsApp', date: '08 ene 2027', status: 'Programado' },
+    { title: 'Resultados del simulacro 01', audience: 'Estudiantes y apoderados', channel: 'WhatsApp', date: '12 ene 2027', status: 'Borrador' },
+    { title: 'Cambio de horario · Intensivo A', audience: 'Grupo Intensivo A', channel: 'Comunicado', date: '15 ene 2027', status: 'Borrador' },
+  ];
+
+  get current(): NavItem { return this.navigation.find(item => item.id === this.view)!; }
+  get filteredStudents(): Student[] {
+    const query = this.search.trim().toLocaleLowerCase('es');
+    return this.students.filter(student => (this.selectedSede === 'Todas las sedes' || student.sede === this.selectedSede)
+      && (!query || `${student.name} ${student.document} ${student.group}`.toLocaleLowerCase('es').includes(query)));
   }
+  get attendanceStudents(): Student[] { return this.students.filter(student => student.group === 'Intensivo A'); }
+  get presentCount(): number { return this.attendanceStudents.length - this.absent.size; }
 
-  async ingresar(): Promise<void> {
-    this.error = ''; this.mensaje = '';
-    const email = this.email.trim();
-    if (!email || !this.password.trim()) {
-      this.error = 'Ingresa tu correo y contraseña para continuar.';
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      this.error = 'Ingresa un correo electrónico válido.';
-      return;
-    }
-    this.busy = true;
-    try {
-      const data = await this.api<TokenResponse>('/api/auth/login', 'POST', {
-        email, password: this.password,
-      });
-      this.token = data.accessToken;
-      this.password = '';
-      await this.cargarClases();
-    } catch {
-      this.error = 'No se pudo iniciar sesión. Revisa las credenciales e inténtalo de nuevo.';
-    } finally { this.busy = false; }
+  openPreview(): void { this.preview = true; this.view = 'resumen'; }
+  backToLogin(): void { this.preview = false; this.mobileMenu = false; this.modal = ''; }
+  navigate(view: View): void { this.view = view; this.search = ''; this.mobileMenu = false; this.modal = ''; }
+  toggleAbsent(id: string, event: Event): void {
+    const next = new Set(this.absent);
+    (event.target as HTMLInputElement).checked ? next.add(id) : next.delete(id);
+    this.absent = next;
   }
-
-  async salir(): Promise<void> {
-    try { await this.api('/api/auth/logout', 'POST'); } catch { /* Cerrar la sesión local igualmente. */ }
-    this.token = ''; this.clases = []; this.claseId = ''; this.lista = [];
-    this.ausentes.clear(); this.confirmando = false;
-  }
-
-  async cargarClases(): Promise<void> {
-    this.error = '';
-    try {
-      this.clases = await this.api<Clase[]>('/api/clases', 'GET');
-      if (this.claseId && !this.clases.some(c => c.id === this.claseId)) this.claseId = '';
-      if (!this.claseId && this.clases.length) this.claseId = this.clases[0].id;
-      await this.cargarLista();
-    } catch {
-      this.error = 'No se pudieron cargar las clases. Tu cuenta debe tener permiso de docente u operador en una sede.';
-    }
-  }
-
-  async cargarLista(): Promise<void> {
-    this.lista = []; this.ausentes = new Set<string>(); this.confirmando = false;
-    this.error = ''; this.mensaje = '';
-    if (!this.claseId) return;
-    try { this.lista = await this.api<ListaItem[]>(`/api/clases/${this.claseId}/lista`, 'GET'); }
-    catch { this.error = 'No se pudo cargar el padrón de la clase.'; }
-  }
-
-  marcarAusente(id: string, event: Event): void {
-    const checked = (event.target as HTMLInputElement).checked;
-    const next = new Set(this.ausentes);
-    checked ? next.add(id) : next.delete(id);
-    this.ausentes = next;
-    this.confirmando = false;
-  }
-
-  async confirmarLista(): Promise<void> {
-    if (!this.clase || this.clase.metodo !== 'LISTA' || this.clase.estado !== 'PENDIENTE') return;
-    this.busy = true; this.error = ''; this.mensaje = '';
-    try {
-      await this.api(`/api/clases/${this.claseId}/confirmar-lista`, 'POST', { faltas: [...this.ausentes] });
-      await this.cargarClases();
-      this.mensaje = 'Asistencia confirmada y guardada.';
-    } catch { this.error = 'No se pudo confirmar la lista. Actualiza el padrón y vuelve a intentarlo.'; }
-    finally { this.busy = false; }
-  }
-
-  async escanear(): Promise<void> {
-    if (!this.qr.trim() || !this.clase) return;
-    this.busy = true; this.error = ''; this.mensaje = '';
-    try {
-      await this.api(`/api/clases/${this.claseId}/escanear`, 'POST', { token: this.qr.trim() });
-      this.qr = '';
-      await this.cargarLista();
-      this.mensaje = 'Asistencia registrada.';
-    } catch { this.error = 'No se pudo registrar el QR. Revisa la credencial, el horario y si ya se registró.'; }
-    finally { this.busy = false; }
-  }
-
-  async cerrarQr(): Promise<void> {
-    if (!this.clase || this.clase.metodo !== 'QR') return;
-    this.busy = true; this.error = ''; this.mensaje = '';
-    try {
-      await this.api(`/api/clases/${this.claseId}/cerrar-qr`, 'POST');
-      await this.cargarClases();
-      this.mensaje = 'Clase cerrada. Se registraron las faltas pendientes.';
-    } catch { this.error = 'No se pudo cerrar la clase. La ventana de escaneo debe haber terminado.'; }
-    finally { this.busy = false; }
-  }
-
-  private async api<T = unknown>(path: string, method: string, body?: unknown): Promise<T> {
-    const options: RequestInit = {
-      method,
-      credentials: 'include',
-      headers: {
-        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
-        ...(this.token && !path.startsWith('/api/auth/') ? { Authorization: `Bearer ${this.token}` } : {}),
-      },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    };
-    let response = await fetch(path, options);
-    if (response.status === 401 && !path.startsWith('/api/auth/')) {
-      try {
-        const renewed = await this.api<TokenResponse>('/api/auth/refresh', 'POST');
-        this.token = renewed.accessToken;
-        options.headers = { ...options.headers, Authorization: `Bearer ${this.token}` };
-        response = await fetch(path, options);
-      } catch { this.token = ''; }
-    }
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    return response.status === 204 ? undefined as T : response.json() as Promise<T>;
-  }
+  showModal(title: string): void { this.modal = title; }
+  closeModal(): void { this.modal = ''; }
 }

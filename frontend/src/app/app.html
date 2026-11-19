@@ -1,93 +1,107 @@
-<div class="app-shell">
-  @if (token) {
-    <header class="topbar">
-      <div class="brand"><span class="brand-mark">F</span><span><strong>Futuro</strong><small>Intranet académica</small></span></div>
-      <button type="button" class="text-button" (click)="salir()">Cerrar sesión</button>
-    </header>
-  }
-
-  <main class="content" [class.login-content]="!token">
-    @if (!token) {
-      <div class="login-layout">
-        <section class="login-panel" aria-labelledby="login-title">
-          <div class="login-panel-inner">
-            <img class="login-logo" src="/futuro.jpg" alt="Academia Preuniversitaria Futuro" />
-            <p class="eyebrow">SIGA · Intranet académica</p>
-            <h1 id="login-title">Bienvenido de nuevo</h1>
-            <p class="intro">Ingresa para gestionar tus clases y asistencias.</p>
-            <form novalidate (ngSubmit)="ingresar()">
-              <label for="email">Correo electrónico</label>
-              <input id="email" name="email" type="email" inputmode="email" placeholder="tu.correo@academia.pe" autocomplete="username" [(ngModel)]="email" />
-              <label for="password">Contraseña</label>
-              <input id="password" name="password" type="password" placeholder="Ingresa tu contraseña" autocomplete="current-password" [(ngModel)]="password" />
-              @if (error) { <p class="login-error" role="alert">{{ error }}</p> }
-              <button type="submit" class="primary-button login-submit" [disabled]="busy">{{ busy ? 'Ingresando…' : 'Ingresar al sistema' }}</button>
-            </form>
-            <p class="login-footnote">¿Necesitas acceso? Comunícate con administración.</p>
-          </div>
-        </section>
-        <section class="login-visual" aria-label="Estudiantes preuniversitarios trabajando juntos">
-          <img src="/estudiantes-preuniversitarios.webp" alt="Estudiantes preuniversitarios estudiando en grupo" />
-          <div class="login-visual-copy"><span class="visual-rule"></span><p>Tu futuro comienza con cada clase.</p></div>
-        </section>
+@if (!preview) {
+  <main class="login-layout" aria-labelledby="login-title">
+    <section class="login-panel">
+      <div class="login-panel-inner">
+        <img class="login-logo" src="/futuro.jpg" alt="Academia Preuniversitaria Futuro" />
+        <p class="eyebrow">SIGA · Intranet académica</p>
+        <h1 id="login-title">Bienvenido de nuevo</h1>
+        <p class="intro">Conoce las pantallas de la futura intranet académica.</p>
+        <div class="prototype-callout"><strong>Vista de diseño</strong><span>Esta versión usa datos ficticios y no solicita credenciales.</span></div>
+        <div class="login-fields" aria-hidden="true">
+          <label for="demo-email">Correo electrónico</label>
+          <input id="demo-email" type="email" placeholder="tu.correo@academia.pe" disabled />
+          <label for="demo-password">Contraseña</label>
+          <input id="demo-password" type="password" placeholder="••••••••••" disabled />
+        </div>
+        <button type="button" class="primary-button login-submit" (click)="openPreview()">Explorar prototipo</button>
+        <p class="login-footnote">Más adelante conectaremos el acceso real y cada módulo con el backend.</p>
       </div>
-    } @else {
-      <div class="page-heading">
-        <div><p class="eyebrow">Operación académica</p><h1>Asistencia por clase</h1><p class="intro">Selecciona una clase y registra la asistencia con el método configurado.</p></div>
-        <button type="button" class="secondary-button" (click)="cargarClases()" [disabled]="busy">Actualizar clases</button>
-      </div>
-
-      @if (clases.length) {
-        <section class="class-picker" aria-labelledby="class-title">
-          <div><h2 id="class-title">Clase</h2><p>Las clases disponibles corresponden a tus sedes autorizadas.</p></div>
-          <div class="select-wrap"><label for="class-select">Seleccionar clase</label><select id="class-select" name="class" [(ngModel)]="claseId" (ngModelChange)="cargarLista()">
-            @for (item of clases; track item.id) {
-              <option [value]="item.id">{{ item.inicio | date:'dd/MM/yyyy, HH:mm' }} · {{ item.metodo === 'LISTA' ? 'Lista' : 'QR' }} · {{ item.estado === 'CERRADA' ? 'Cerrada' : 'Pendiente' }}</option>
-            }
-          </select></div>
-        </section>
-
-        @if (clase) {
-          <div class="class-meta"><span class="pill">{{ clase.metodo === 'LISTA' ? 'Pase por lista' : 'Escaneo QR' }}</span><span>Inicio {{ clase.inicio | date:'HH:mm' }}</span><span>Fin {{ clase.fin | date:'HH:mm' }}</span><span>{{ clase.estado === 'CERRADA' ? 'Cerrada' : 'Pendiente' }}</span></div>
-          @if (clase.metodo === 'LISTA' && clase.estado === 'PENDIENTE') {
-            <section class="instruction"><strong>Marca solo a quienes faltaron.</strong> Al confirmar, los demás estudiantes quedarán presentes.</section>
-          }
-          @if (clase.metodo === 'QR' && clase.estado === 'PENDIENTE') {
-            <section class="scan-panel" aria-labelledby="scan-title">
-              <div><h2 id="scan-title">Escanear carné</h2><p>Usa un lector QR que escriba el código en este campo.</p></div>
-              <form (ngSubmit)="escanear()"><label for="qr-token">Código del carné</label><div class="scan-controls"><input id="qr-token" name="qr" type="text" autocomplete="off" [(ngModel)]="qr" required /><button class="primary-button" type="submit" [disabled]="busy">Registrar</button></div></form>
-            </section>
-          }
-          <section class="roster" aria-labelledby="roster-title">
-            <div class="roster-heading"><div><h2 id="roster-title">Estudiantes de la clase</h2><p>{{ lista.length }} en el padrón</p></div></div>
-            @if (lista.length) {
-              <div class="roster-list" role="list">
-                @for (student of lista; track student.matriculaId; let i = $index) {
-                  <div class="student-row" role="listitem">
-                    <span class="row-index">{{ i + 1 }}</span>
-                    <span class="student-name">{{ student.apellidos }}, {{ student.nombres }}</span>
-                    @if (clase.metodo === 'LISTA' && clase.estado === 'PENDIENTE') {
-                      <label class="absence-check"><input type="checkbox" [checked]="ausentes.has(student.matriculaId)" (change)="marcarAusente(student.matriculaId, $event)" /><span>Faltó</span></label>
-                    } @else {
-                      <span class="status" [class.status-absent]="student.estado === 'FALTA'">{{ student.estado === 'PENDIENTE' ? 'Sin registro' : student.estado === 'PRESENTE' ? 'Presente' : student.estado === 'TARDE' ? 'Tarde' : 'Falta' }}</span>
-                    }
-                  </div>
-                }
-              </div>
-            } @else { <p class="empty">Esta clase no tiene estudiantes en su padrón.</p> }
-          </section>
-          @if (clase.metodo === 'LISTA' && clase.estado === 'PENDIENTE') {
-            <div class="action-bar"><p><strong>{{ ausentes.size }} faltas</strong> · {{ presentes }} presentes al confirmar</p>
-              @if (!confirmando) { <button type="button" class="primary-button" (click)="confirmando = true" [disabled]="busy">Revisar y confirmar</button> }
-              @else { <div class="confirm-actions"><button type="button" class="text-button" (click)="confirmando = false">Volver</button><button type="button" class="primary-button" (click)="confirmarLista()" [disabled]="busy">Guardar asistencia</button></div> }
-            </div>
-            @if (confirmando) { <p class="confirm-note" role="status">Se guardarán {{ ausentes.size }} faltas y {{ presentes }} presencias. Después necesitarás una corrección autorizada para cambiar el resultado.</p> }
-          }
-          @if (clase.metodo === 'QR' && clase.estado === 'PENDIENTE') { <div class="action-bar"><p>Al terminar la ventana de escaneo, cierra la clase para registrar las faltas.</p><button type="button" class="secondary-button" (click)="cerrarQr()" [disabled]="busy">Cerrar clase QR</button></div> }
-        }
-      } @else { <section class="empty-state"><h2>Aún no hay clases</h2><p>Cuando se programe una clase en una de tus sedes, aparecerá aquí.</p></section> }
-    }
-    @if (error && token) { <p class="feedback error" role="alert">{{ error }}</p> }
-    @if (mensaje) { <p class="feedback success" role="status">{{ mensaje }}</p> }
+    </section>
+    <section class="login-visual" aria-label="Estudiantes preuniversitarios trabajando juntos">
+      <img src="/estudiantes-preuniversitarios.webp" alt="Estudiantes preuniversitarios estudiando en grupo" />
+      <div class="login-visual-copy"><span class="visual-rule"></span><p>Tu futuro comienza con cada clase.</p></div>
+    </section>
   </main>
-</div>
+} @else {
+  <div class="workspace" [class.menu-open]="mobileMenu">
+    <aside class="sidebar" aria-label="Navegación principal">
+      <div class="sidebar-brand"><img src="/futuro.jpg" alt="Futuro" /><div><strong>SIGA Futuro</strong><span>Vista de diseño</span></div></div>
+      <nav>
+        @for (item of navigation; track item.id; let index = $index) {
+          @if (index === 0 || navigation[index - 1].group !== item.group) { <p class="nav-group">{{ item.group }}</p> }
+          <button type="button" class="nav-item" [class.active]="view === item.id" [attr.aria-current]="view === item.id ? 'page' : null" (click)="navigate(item.id)"><span class="nav-icon" aria-hidden="true">{{ item.icon }}</span>{{ item.label }}</button>
+        }
+      </nav>
+      <div class="sidebar-bottom"><span class="demo-dot"></span> Prototipo sin datos reales</div>
+    </aside>
+    <div class="workspace-main">
+      <header class="workspace-header">
+        <button type="button" class="mobile-menu-button" aria-label="Abrir menú" (click)="mobileMenu = !mobileMenu">☰</button>
+        <div><span class="header-overline">Academia Preuniversitaria Futuro</span><strong>{{ current.label }}</strong></div>
+        <div class="header-actions"><span class="preview-badge">● Vista previa</span><button type="button" class="header-exit" (click)="backToLogin()">Salir de la vista</button></div>
+      </header>
+      <main class="page">
+        @switch (view) {
+          @case ('resumen') {
+            <div class="page-title"><div><p class="eyebrow">Panel general</p><h1>Buenos días, equipo Futuro</h1><p>Así se vería la operación académica de hoy, 12 de enero de 2027.</p></div><span class="date-chip">Ciclo 2027-I</span></div>
+            <div class="stats-grid"><article class="stat-card"><span>Estudiantes activos</span><strong>486</strong><small>En 2 sedes</small></article><article class="stat-card"><span>Asistencia de hoy</span><strong>92.4%</strong><small>18 clases programadas</small></article><article class="stat-card"><span>Matrículas nuevas</span><strong>38</strong><small>Esta semana</small></article><article class="stat-card"><span>Comunicados pendientes</span><strong>3</strong><small>Por revisar</small></article></div>
+            <div class="dashboard-grid"><section class="surface"><div class="section-heading"><div><h2>Clases de hoy</h2><p>Programación y método de asistencia</p></div><button type="button" class="subtle-button" (click)="navigate('asistencias')">Ver asistencia →</button></div><div class="table-wrap"><table><thead><tr><th>Hora</th><th>Curso y grupo</th><th>Método</th><th>Estado</th></tr></thead><tbody>@for (lesson of classes; track lesson.time) {<tr><td>{{ lesson.time }}</td><td><strong>{{ lesson.course }}</strong><small>{{ lesson.group }} · {{ lesson.room }}</small></td><td>{{ lesson.mode }}</td><td><span class="tag">{{ lesson.status }}</span></td></tr>}</tbody></table></div></section><section class="surface alerts"><div class="section-heading"><div><h2>Por atender</h2><p>Acciones previstas para el equipo</p></div></div><div class="alert-item"><span class="alert-number">01</span><div><strong>Confirmar asistencias</strong><p>2 clases siguen con el pase pendiente.</p></div></div><div class="alert-item"><span class="alert-number">02</span><div><strong>Revisar matrículas</strong><p>5 solicitudes esperan validación.</p></div></div><div class="alert-item"><span class="alert-number">03</span><div><strong>Publicar resultados</strong><p>Simulacro 01 listo para revisión.</p></div></div></section></div>
+          }
+          @case ('organizacion') {
+            <div class="page-title"><div><p class="eyebrow">Organización institucional</p><h1>Sedes y estructura académica</h1><p>Organiza sedes, períodos, ciclos, aulas y grupos.</p></div><button type="button" class="primary-button" (click)="showModal('Nueva sede')">Nueva sede</button></div>
+            <div class="two-cards"><article class="surface location-card"><span class="location-icon">C</span><div><h2>Sede Centro</h2><p>12 aulas · 14 grupos · 286 estudiantes</p><span class="tag green">Activa</span></div></article><article class="surface location-card"><span class="location-icon">N</span><div><h2>Sede Norte</h2><p>9 aulas · 10 grupos · 200 estudiantes</p><span class="tag green">Activa</span></div></article></div>
+            <section class="surface"><div class="section-heading"><div><h2>Grupos del ciclo</h2><p>Período 2027-I · Ciclo ordinario</p></div><button type="button" class="subtle-button" (click)="showModal('Nuevo grupo')">+ Nuevo grupo</button></div><div class="table-wrap"><table><thead><tr><th>Grupo</th><th>Sede</th><th>Turno</th><th>Aula</th><th>Estudiantes</th></tr></thead><tbody><tr><td><strong>Intensivo A</strong></td><td>Centro</td><td>Mañana</td><td>204</td><td>32</td></tr><tr><td><strong>Semestral B</strong></td><td>Norte</td><td>Mañana</td><td>103</td><td>28</td></tr><tr><td><strong>Intensivo C</strong></td><td>Centro</td><td>Tarde</td><td>201</td><td>30</td></tr></tbody></table></div></section>
+          }
+          @case ('estudiantes') {
+            <div class="page-title"><div><p class="eyebrow">Personas y fichas</p><h1>Estudiantes</h1><p>Consulta fichas, estado académico y sede.</p></div><button type="button" class="primary-button" (click)="showModal('Nuevo estudiante')">Nuevo estudiante</button></div>
+            <section class="surface"><div class="filter-bar"><label class="search-label"><span>Buscar estudiante</span><input type="search" placeholder="Nombre, DNI o grupo" [(ngModel)]="search" /></label><label><span>Sede</span><select [(ngModel)]="selectedSede"><option>Todas las sedes</option><option>Centro</option><option>Norte</option></select></label></div><div class="table-wrap"><table><thead><tr><th>Estudiante</th><th>DNI</th><th>Grupo</th><th>Ciclo</th><th>Sede</th><th>Estado</th></tr></thead><tbody>@for (student of filteredStudents; track student.id) {<tr><td><strong>{{ student.name }}</strong><small>{{ student.id }}</small></td><td>{{ student.document }}</td><td>{{ student.group }}</td><td>{{ student.cycle }}</td><td>{{ student.sede }}</td><td><span class="tag" [class.green]="student.status === 'Activa'">{{ student.status }}</span></td></tr>} @empty {<tr><td colspan="6" class="empty-row">No hay estudiantes para este filtro.</td></tr>}</tbody></table></div><div class="table-footer">{{ filteredStudents.length }} estudiantes de ejemplo</div></section>
+          }
+          @case ('apoderados') {
+            <div class="page-title"><div><p class="eyebrow">Vínculos familiares</p><h1>Apoderados</h1><p>Revisa responsables, estudiantes vinculados y autorizaciones.</p></div><button type="button" class="primary-button" (click)="showModal('Nuevo apoderado')">Nuevo apoderado</button></div>
+            <section class="surface"><div class="section-heading"><div><h2>Directorio de apoderados</h2><p>Los destinatarios de avisos se autorizarán por estudiante y tipo.</p></div></div><div class="table-wrap"><table><thead><tr><th>Apoderado</th><th>DNI</th><th>Estudiante vinculado</th><th>Teléfono</th><th>Autorización</th></tr></thead><tbody>@for (guardian of guardians; track guardian.document) {<tr><td><strong>{{ guardian.name }}</strong></td><td>{{ guardian.document }}</td><td>{{ guardian.students }}</td><td>{{ guardian.phone }}</td><td><span class="tag" [class.green]="guardian.status === 'Autorizada'">{{ guardian.status }}</span></td></tr>}</tbody></table></div></section>
+          }
+          @case ('matriculas') {
+            <div class="page-title"><div><p class="eyebrow">Gestión académica</p><h1>Matrículas</h1><p>Inscripciones, cambios de sede e historial por ciclo.</p></div><button type="button" class="primary-button" (click)="showModal('Nueva matrícula')">Nueva matrícula</button></div>
+            <div class="stats-grid three"><article class="stat-card"><span>Activas</span><strong>486</strong><small>Ciclo 2027-I</small></article><article class="stat-card"><span>Pendientes</span><strong>5</strong><small>Por validar</small></article><article class="stat-card"><span>Traslados</span><strong>2</strong><small>Este mes</small></article></div>
+            <section class="surface"><div class="section-heading"><div><h2>Matrículas recientes</h2><p>Registro de ejemplo para revisión de diseño</p></div></div><div class="table-wrap"><table><thead><tr><th>Estudiante</th><th>Período</th><th>Ciclo</th><th>Sede</th><th>Grupo</th><th>Estado</th></tr></thead><tbody>@for (student of students; track student.id) {<tr><td><strong>{{ student.name }}</strong></td><td>2027-I</td><td>{{ student.cycle }}</td><td>{{ student.sede }}</td><td>{{ student.group }}</td><td><span class="tag" [class.green]="student.status === 'Activa'">{{ student.status }}</span></td></tr>}</tbody></table></div></section>
+          }
+          @case ('personal') {
+            <div class="page-title"><div><p class="eyebrow">Personal y seguridad</p><h1>Usuarios y accesos</h1><p>Roles, sedes asignadas y estado de cuentas.</p></div><button type="button" class="primary-button" (click)="showModal('Nuevo usuario')">Nuevo usuario</button></div>
+            <section class="surface"><div class="section-heading"><div><h2>Personal registrado</h2><p>La cuenta de acceso se vinculará a la ficha de cada persona.</p></div></div><div class="table-wrap"><table><thead><tr><th>Nombre</th><th>Rol</th><th>Sede asignada</th><th>Cuenta</th></tr></thead><tbody>@for (person of staff; track person.name) {<tr><td><strong>{{ person.name }}</strong></td><td>{{ person.role }}</td><td>{{ person.sede }}</td><td><span class="tag green">{{ person.status }}</span></td></tr>}</tbody></table></div></section>
+            <div class="info-strip">Los permisos del diseño se muestran por rol, sede y recurso. La validación real se conectará en una fase posterior.</div>
+          }
+          @case ('asistencias') {
+            <div class="page-title"><div><p class="eyebrow">Control por clase</p><h1>Asistencia</h1><p>Dos formas previstas: marcar solo faltas o usar el carné QR.</p></div><span class="date-chip">Intensivo A · 12 ene</span></div>
+            <div class="mode-tabs" role="tablist" aria-label="Método de asistencia"><button type="button" role="tab" [attr.aria-selected]="attendanceMode === 'lista'" [class.active]="attendanceMode === 'lista'" (click)="attendanceMode = 'lista'">Pase por lista</button><button type="button" role="tab" [attr.aria-selected]="attendanceMode === 'qr'" [class.active]="attendanceMode === 'qr'" (click)="attendanceMode = 'qr'">Escaneo QR</button></div>
+            @if (attendanceMode === 'lista') {<section class="surface"><div class="section-heading"><div><h2>Razonamiento matemático · Intensivo A</h2><p>07:30 – 09:00 · Sede Centro · Aula 204</p></div><span class="tag">Pase pendiente</span></div><div class="notice"><strong>Marca únicamente a quienes faltaron.</strong> Los demás quedarían presentes al confirmar. Este prototipo no guarda cambios.</div><div class="roster-list">@for (student of attendanceStudents; track student.id; let index = $index) {<label class="roster-row"><span class="row-number">{{ index + 1 }}</span><span class="roster-name">{{ student.name }}<small>{{ student.id }}</small></span><span class="checkbox-label"><input type="checkbox" [checked]="absent.has(student.id)" (change)="toggleAbsent(student.id, $event)" /> Faltó</span></label>}</div><div class="roster-summary"><span><strong>{{ absent.size }} faltas</strong> · {{ presentCount }} presentes en la vista previa</span><button type="button" class="primary-button" (click)="showModal('Resumen del pase de lista')">Revisar resumen</button></div></section>}
+            @else {<div class="qr-layout"><section class="surface qr-camera"><div class="camera-frame"><span class="corner top-left"></span><span class="corner top-right"></span><span class="corner bottom-left"></span><span class="corner bottom-right"></span><span class="camera-symbol">▦</span></div><h2>Área de escaneo QR</h2><p>Vista de la futura cámara o lector compatible.</p><span class="tag">Sin cámara activa</span></section><section class="surface qr-side"><h2>Clase seleccionada</h2><p>Razonamiento matemático · Intensivo A</p><div class="detail-pair"><span>Sede</span><strong>Centro</strong></div><div class="detail-pair"><span>Horario</span><strong>07:30 – 09:00</strong></div><div class="detail-pair"><span>Registrados</span><strong>0 de 3</strong></div><div class="info-strip">Al cerrar la ventana de registro, el sistema identificará a quienes faltaron.</div></section></div>}
+          }
+          @case ('academico') {
+            <div class="page-title"><div><p class="eyebrow">Gestión académica</p><h1>Cursos y notas</h1><p>Evaluaciones, calificaciones y publicación de resultados.</p></div><button type="button" class="primary-button" (click)="showModal('Nueva evaluación')">Nueva evaluación</button></div>
+            <div class="two-cards"><article class="surface mini-card"><span>Curso</span><h2>Razonamiento matemático</h2><p>Intensivo A · Docente Jorge Medina</p><span class="tag green">En curso</span></article><article class="surface mini-card"><span>Escala institucional</span><h2>0 – 20 puntos</h2><p>Notas en borrador antes de publicación</p><span class="tag">Por configurar</span></article></div>
+            <section class="surface"><div class="section-heading"><div><h2>Evaluaciones</h2><p>Vista del registro de notas del grupo</p></div></div><div class="table-wrap"><table><thead><tr><th>Evaluación</th><th>Curso</th><th>Fecha</th><th>Peso</th><th>Estado</th></tr></thead><tbody><tr><td><strong>Práctica 01</strong></td><td>Razonamiento matemático</td><td>16 ene 2027</td><td>20%</td><td><span class="tag">Borrador</span></td></tr><tr><td><strong>Examen parcial</strong></td><td>Comprensión lectora</td><td>24 ene 2027</td><td>30%</td><td><span class="tag">Programado</span></td></tr></tbody></table></div></section>
+          }
+          @case ('simulacros') {
+            <div class="page-title"><div><p class="eyebrow">Rendimiento</p><h1>Simulacros</h1><p>Programación, resultados, rankings y evolución.</p></div><button type="button" class="primary-button" (click)="showModal('Nuevo simulacro')">Nuevo simulacro</button></div>
+            <div class="stats-grid three"><article class="stat-card"><span>Próximo simulacro</span><strong>18 ene</strong><small>Simulacro 02 · 2027-I</small></article><article class="stat-card"><span>Participantes</span><strong>421</strong><small>Última edición</small></article><article class="stat-card"><span>Promedio general</span><strong>13.8</strong><small>Escala de ejemplo</small></article></div>
+            <section class="surface"><div class="section-heading"><div><h2>Calendario de simulacros</h2><p>La carga inicial de resultados se hará desde Excel.</p></div></div><div class="table-wrap"><table><thead><tr><th>Nombre</th><th>Fecha</th><th>Alcance</th><th>Resultados</th></tr></thead><tbody><tr><td><strong>Simulacro 01</strong></td><td>04 ene 2027</td><td>Todas las sedes</td><td><span class="tag green">Publicados</span></td></tr><tr><td><strong>Simulacro 02</strong></td><td>18 ene 2027</td><td>Todas las sedes</td><td><span class="tag">Programado</span></td></tr></tbody></table></div></section>
+          }
+          @case ('comunicaciones') {
+            <div class="page-title"><div><p class="eyebrow">Mensajería institucional</p><h1>Comunicaciones</h1><p>Comunicados y avisos para estudiantes y apoderados.</p></div><button type="button" class="primary-button" (click)="showModal('Nuevo comunicado')">Nuevo comunicado</button></div>
+            <section class="surface"><div class="section-heading"><div><h2>Bandeja de comunicados</h2><p>Los envíos reales requerirán destinatarios autorizados.</p></div></div><div class="table-wrap"><table><thead><tr><th>Asunto</th><th>Destinatarios</th><th>Canal</th><th>Fecha</th><th>Estado</th></tr></thead><tbody>@for (message of communications; track message.title) {<tr><td><strong>{{ message.title }}</strong></td><td>{{ message.audience }}</td><td>{{ message.channel }}</td><td>{{ message.date }}</td><td><span class="tag">{{ message.status }}</span></td></tr>}</tbody></table></div></section>
+          }
+          @case ('portales') {
+            <div class="page-title"><div><p class="eyebrow">Experiencia de consulta</p><h1>Portales</h1><p>Vista que tendrán estudiantes y apoderados.</p></div></div><div class="mode-tabs" role="tablist" aria-label="Tipo de portal"><button type="button" role="tab" [attr.aria-selected]="portalMode === 'estudiante'" [class.active]="portalMode === 'estudiante'" (click)="portalMode = 'estudiante'">Estudiante</button><button type="button" role="tab" [attr.aria-selected]="portalMode === 'apoderado'" [class.active]="portalMode === 'apoderado'" (click)="portalMode = 'apoderado'">Apoderado</button></div><section class="portal-preview surface"><div class="portal-hero"><p class="eyebrow">Portal {{ portalMode }}</p><h2>Hola, {{ portalMode === 'estudiante' ? 'Camila' : 'María' }}</h2><p>{{ portalMode === 'estudiante' ? 'Consulta tu avance en el ciclo 2027-I.' : 'Sigue la asistencia y el rendimiento de Camila.' }}</p></div><div class="portal-metrics"><div><span>Asistencia</span><strong>96%</strong></div><div><span>Promedio</span><strong>16.4</strong></div><div><span>Próximo simulacro</span><strong>18 ene</strong></div></div><div class="portal-bottom"><h3>Actividad reciente</h3><p>Asistencia registrada · Razonamiento matemático</p><p>Práctica 01 publicada · Comprensión lectora</p></div></section>
+          }
+          @case ('reportes') {
+            <div class="page-title"><div><p class="eyebrow">Indicadores</p><h1>Reportes</h1><p>Compara sedes, asistencia y rendimiento académico.</p></div><button type="button" class="primary-button" (click)="showModal('Exportar reporte')">Exportar</button></div><div class="stats-grid three"><article class="stat-card"><span>Asistencia global</span><strong>92.4%</strong><small>Últimos 30 días</small></article><article class="stat-card"><span>Promedio académico</span><strong>15.2</strong><small>Ciclo 2027-I</small></article><article class="stat-card"><span>Estudiantes evaluados</span><strong>451</strong><small>En 2 sedes</small></article></div><section class="surface chart-panel"><div class="section-heading"><div><h2>Asistencia por sede</h2><p>Comparativa visual de ejemplo</p></div></div><div class="bar-line"><span>Centro</span><div class="bar-track"><i style="width: 94%"></i></div><strong>94%</strong></div><div class="bar-line"><span>Norte</span><div class="bar-track"><i style="width: 89%"></i></div><strong>89%</strong></div></section>
+          }
+          @case ('configuracion') {
+            <div class="page-title"><div><p class="eyebrow">Sistema</p><h1>Configuración y auditoría</h1><p>Parámetros institucionales, seguridad e historial de cambios.</p></div></div><div class="settings-grid"><article class="surface setting-card"><span class="setting-icon">⚙</span><h2>Parámetros académicos</h2><p>Escala de notas, tolerancias de asistencia y ciclos.</p><button type="button" class="subtle-button" (click)="showModal('Parámetros académicos')">Ver diseño →</button></article><article class="surface setting-card"><span class="setting-icon">♧</span><h2>Roles y permisos</h2><p>Accesos por usuario, sede y recurso.</p><button type="button" class="subtle-button" (click)="showModal('Roles y permisos')">Ver diseño →</button></article><article class="surface setting-card"><span class="setting-icon">▤</span><h2>Auditoría</h2><p>Registro de cambios de notas, matrículas y accesos.</p><button type="button" class="subtle-button" (click)="showModal('Auditoría')">Ver diseño →</button></article><article class="surface setting-card"><span class="setting-icon">◇</span><h2>Integraciones</h2><p>WhatsApp, importaciones y respaldos.</p><button type="button" class="subtle-button" (click)="showModal('Integraciones')">Ver diseño →</button></article></div>
+          }
+        }
+      </main>
+    </div>
+  </div>
+  @if (modal) {<div class="modal-backdrop" (click)="closeModal()"><section class="modal-card" role="dialog" aria-modal="true" [attr.aria-label]="modal" (click)="$event.stopPropagation()"><button type="button" class="modal-close" aria-label="Cerrar" (click)="closeModal()">×</button><p class="eyebrow">Vista de diseño</p><h2>{{ modal }}</h2>@if (view === 'asistencias') {<p>Este sería el resumen antes de confirmar: <strong>{{ absent.size }} faltas</strong> y <strong>{{ presentCount }} presentes</strong>.</p>} @else {<p>Aquí se revisará el formulario y las reglas de este módulo antes de conectarlo a datos reales.</p><div class="form-preview"><label>Nombre o descripción<input type="text" placeholder="Ejemplo de campo" disabled /></label><label>Sede<select disabled><option>Seleccionar sede</option></select></label></div>}<div class="modal-actions"><button type="button" class="secondary-button" (click)="closeModal()">Cerrar</button><button type="button" class="primary-button" disabled>Guardar (próximamente)</button></div></section></div>}
+}
