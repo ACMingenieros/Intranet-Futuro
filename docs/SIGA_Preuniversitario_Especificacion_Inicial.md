@@ -289,7 +289,7 @@ flowchart TB
 ### 8.1 Principios técnicos
 
 - **Una plataforma para varias sedes:** la sede es una dimensión de autorización y filtrado; no se requiere una base por sede.
-- **Monolito modular:** módulos internos bien separados; evitar microservicios prematuros.
+- **Monolito modular con MVC por capas:** paquetes `entity`, `config`, `service`, `repository`, `dto` y `controller`; organizar los casos de uso por dominio y evitar microservicios prematuros. Ver `docs/arquitectura-backend.md`.
 - **Transacciones:** matrículas, asistencias y notas con restricciones e integridad en base de datos.
 - **Idempotencia:** evitar duplicación por escaneos repetidos y reintentos de envío.
 - **Outbox / jobs persistentes:** la mensajería se procesa de manera asíncrona sin bloquear operaciones académicas.
