@@ -57,6 +57,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/personas", "/api/estudiantes/*/apoderados/*",
                                 "/api/periodos", "/api/ciclos", "/api/matriculas").hasAuthority("SCOPE_ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/estudiantes/*/apoderados/*").hasAuthority("SCOPE_ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/grupos", "/api/estudiantes/*/credencial-qr")
+                            .hasAuthority("SCOPE_ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/matriculas/*/grupo/*").hasAuthority("SCOPE_ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/mi/**").authenticated()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> {}))

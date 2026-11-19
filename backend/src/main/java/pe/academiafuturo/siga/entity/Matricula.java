@@ -16,6 +16,8 @@ public class Matricula {
     @JoinColumn(name = "ciclo_id", nullable = false) private Ciclo ciclo;
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "sede_id", nullable = false) private Sede sede;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "grupo_id") private Grupo grupo;
     @Column(nullable = false, length = 20) private String estado;
     @Column(name = "creado_en", nullable = false) private Instant creadoEn;
 
@@ -34,5 +36,7 @@ public class Matricula {
     public PeriodoAcademico getPeriodo() { return periodo; }
     public Ciclo getCiclo() { return ciclo; }
     public Sede getSede() { return sede; }
+    public Grupo getGrupo() { return grupo; }
+    public void asignarGrupo(Grupo grupo) { this.grupo = grupo; }
     public String getEstado() { return estado; }
 }
