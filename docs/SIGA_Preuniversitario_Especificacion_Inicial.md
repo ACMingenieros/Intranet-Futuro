@@ -302,9 +302,9 @@ flowchart TB
 
 | Capa | Tecnología | Uso |
 |---|---|---|
-| Frontend | Angular 20 + PrimeNG | Intranet y portales web responsive |
+| Frontend | Angular 22 + PrimeNG 22 | Intranet y portales web responsive |
 | Backend | Java 21 + Spring Boot | API REST, reglas de negocio, validaciones |
-| Autenticación | Spring Security + JWT / refresh tokens | Identidad y control de acceso |
+| Autenticación | Spring Security + JWT de acceso y renovación | Identidad y control de acceso |
 | Persistencia | PostgreSQL + Spring Data JPA | Datos académicos relacionales |
 | Migraciones | Flyway | Versionado del esquema |
 | Excel | Apache POI | Importación y exportación masiva |
@@ -424,6 +424,14 @@ Estos valores son **metas preliminares**, no resultados de pruebas ni compromiso
 - Revisar el respaldo MariaDB original y elaborar reglas de limpieza y correspondencia antes de cualquier migración.
 - Determinar proveedor y condiciones de WhatsApp Business, consentimiento por contacto, plantillas, costos y tratamiento de fallos.
 - Definir responsable técnico e institucional de dominio, VPS, backups externos, restauración periódica y soporte.
+
+### 14.5 Decisión inicial de autenticación
+
+- Se usarán JWT firmados de corta duración para acceder a la API y tokens de renovación revocables, con rotación al renovar.
+- El backend validará firma, emisor, audiencia y expiración; también comprobará permisos vigentes por operación, recurso y sede.
+- Los tokens de renovación se almacenarán de forma protegida y podrán invalidarse al cerrar sesión, cambiar credenciales o desactivar una cuenta.
+- Para los portales web se propone mantener el token de acceso en memoria y la renovación mediante cookie HttpOnly, Secure y SameSite; se definirá protección CSRF para el endpoint de renovación.
+- Duraciones exactas, política de sesiones simultáneas y algoritmo/gestión de claves se definirán en el diseño de seguridad.
 
 ## 15. Criterios mínimos de aceptación del MVP
 
