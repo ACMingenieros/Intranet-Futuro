@@ -51,6 +51,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health", "/api/auth/login", "/api/auth/refresh", "/api/auth/logout").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/sedes").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/sedes/*").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/sedes").hasAuthority("SCOPE_ADMIN")
                         .requestMatchers("/api/usuarios/**", "/api/usuarios").hasAuthority("SCOPE_ADMIN")
                         .anyRequest().authenticated())

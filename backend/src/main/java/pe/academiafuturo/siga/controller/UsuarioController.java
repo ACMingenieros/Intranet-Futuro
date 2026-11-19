@@ -4,6 +4,8 @@ import java.util.List;
 import java.util.UUID;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 import pe.academiafuturo.siga.dto.CrearUsuarioRequest;
 import pe.academiafuturo.siga.dto.UsuarioResponse;
@@ -25,14 +27,16 @@ public class UsuarioController {
 
     @PostMapping("/{usuarioId}/sedes/{sedeId}")
     @ResponseStatus(HttpStatus.CREATED)
-    public UsuarioSedeResponse asignar(@PathVariable UUID usuarioId, @PathVariable UUID sedeId) {
-        return UsuarioSedeResponse.from(service.asignar(usuarioId, sedeId));
+    public UsuarioSedeResponse asignar(@PathVariable UUID usuarioId, @PathVariable UUID sedeId,
+                                      @AuthenticationPrincipal Jwt jwt) {
+        return UsuarioSedeResponse.from(service.asignar(usuarioId, sedeId, UUID.fromString(jwt.getSubject())));
     }
 
     @DeleteMapping("/{usuarioId}/sedes/{sedeId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void revocar(@PathVariable UUID usuarioId, @PathVariable UUID sedeId) {
-        service.revocar(usuarioId, sedeId);
+    public void revocar(@PathVariable UUID usuarioId, @PathVariable UUID sedeId,
+                        @AuthenticationPrincipal Jwt jwt) {
+        service.revocar(usuarioId, sedeId, UUID.fromString(jwt.getSubject()));
     }
 
     @GetMapping("/{usuarioId}/sedes")

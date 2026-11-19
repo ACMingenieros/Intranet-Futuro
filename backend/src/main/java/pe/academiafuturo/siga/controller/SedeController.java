@@ -20,10 +20,13 @@ public class SedeController {
 
     @GetMapping
     public List<SedeResponse> listar(@AuthenticationPrincipal Jwt jwt) {
-        var sedes = "ADMIN".equals(jwt.getClaimAsString("scope"))
-                ? service.listar()
-                : service.listarAutorizadas(UUID.fromString(jwt.getSubject()));
-        return sedes.stream().map(SedeResponse::from).toList();
+        return service.listarAutorizadas(UUID.fromString(jwt.getSubject()))
+                .stream().map(SedeResponse::from).toList();
+    }
+
+    @GetMapping("/{sedeId}")
+    public SedeResponse buscar(@PathVariable UUID sedeId, @AuthenticationPrincipal Jwt jwt) {
+        return SedeResponse.from(service.buscarAutorizada(UUID.fromString(jwt.getSubject()), sedeId));
     }
 
     @PostMapping

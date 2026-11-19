@@ -44,7 +44,10 @@ public class UsuarioService {
     }
 
     @Transactional
-    public UsuarioSede asignar(UUID usuarioId, UUID sedeId) {
+    public UsuarioSede asignar(UUID usuarioId, UUID sedeId, UUID actorId) {
+        Usuario actor = users.findById(actorId)
+                .filter(u -> u.isActivo() && "ADMIN".equals(u.getRol()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
         Usuario user = users.findById(usuarioId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario inexistente"));
         var sede = sedes.findById(sedeId)
@@ -58,14 +61,17 @@ public class UsuarioService {
         if (assignments.existsByUsuarioIdAndSedeIdAndRevocadoEnIsNull(usuarioId, sedeId)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "La asignacion ya existe");
         }
-        return assignments.save(new UsuarioSede(user, sede));
+        return assignments.save(new UsuarioSede(user, sede, actor));
     }
 
     @Transactional
-    public void revocar(UUID usuarioId, UUID sedeId) {
+    public void revocar(UUID usuarioId, UUID sedeId, UUID actorId) {
+        Usuario actor = users.findById(actorId)
+                .filter(u -> u.isActivo() && "ADMIN".equals(u.getRol()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
         UsuarioSede assignment = assignments.findByUsuarioIdAndSedeIdAndRevocadoEnIsNull(usuarioId, sedeId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Asignacion inexistente"));
-        assignment.revocar();
+        assignment.revocar(actor);
     }
 
     @Transactional(readOnly = true)

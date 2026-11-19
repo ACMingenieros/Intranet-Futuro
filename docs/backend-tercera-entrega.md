@@ -12,7 +12,7 @@ El administrador puede crear cuentas de personal con los roles `COORDINADOR`, `S
 
 La migración V4 crea `usuario_sede`. Cada asignación conserva fecha de alta y revocación; una nueva asignación tras revocar la anterior crea otra fila. La consulta de sedes se resuelve contra la base de datos en cada solicitud, de modo que una revocación afecta de inmediato a esa consulta sin esperar a que caduque el JWT.
 
-Este control solo se aplica aún a `GET /api/sedes`. Cada endpoint futuro que use recursos de una sede deberá validar la asignación vigente en su `service`. Falta auditoría con identidad del administrador que autoriza o revoca, y faltan los permisos detallados por recurso.
+La consulta individual de una sede y la identidad del administrador que asigna o revoca se añadieron en `backend-cuarta-entrega.md`. Cada endpoint futuro que use recursos de una sede deberá validar la asignación vigente en su `service`. Faltan los permisos detallados de los demás recursos.
 
 ## Comprobación manual
 
