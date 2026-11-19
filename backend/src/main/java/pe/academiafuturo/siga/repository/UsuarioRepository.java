@@ -8,4 +8,5 @@ import pe.academiafuturo.siga.entity.Usuario;
 public interface UsuarioRepository extends JpaRepository<Usuario, UUID> {
     Optional<Usuario> findByEmailIgnoreCase(String email);
     boolean existsByEmailIgnoreCase(String email);
+    boolean existsByPersonaId(UUID personaId);
 }

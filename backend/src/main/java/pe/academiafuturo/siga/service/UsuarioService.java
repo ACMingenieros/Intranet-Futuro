@@ -13,6 +13,9 @@ import pe.academiafuturo.siga.entity.UsuarioSede;
 import pe.academiafuturo.siga.repository.SedeRepository;
 import pe.academiafuturo.siga.repository.UsuarioRepository;
 import pe.academiafuturo.siga.repository.UsuarioSedeRepository;
+import pe.academiafuturo.siga.repository.PersonaRepository;
+import pe.academiafuturo.siga.repository.EstudianteRepository;
+import pe.academiafuturo.siga.repository.ApoderadoRepository;
 
 @Service
 public class UsuarioService {
@@ -25,13 +28,21 @@ public class UsuarioService {
     private final SedeRepository sedes;
     private final UsuarioSedeRepository assignments;
     private final PasswordEncoder passwords;
+    private final PersonaRepository personas;
+    private final EstudianteRepository estudiantes;
+    private final ApoderadoRepository apoderados;
 
     public UsuarioService(UsuarioRepository users, SedeRepository sedes,
-                          UsuarioSedeRepository assignments, PasswordEncoder passwords) {
+                          UsuarioSedeRepository assignments, PasswordEncoder passwords,
+                          PersonaRepository personas, EstudianteRepository estudiantes,
+                          ApoderadoRepository apoderados) {
         this.users = users;
         this.sedes = sedes;
         this.assignments = assignments;
         this.passwords = passwords;
+        this.personas = personas;
+        this.estudiantes = estudiantes;
+        this.apoderados = apoderados;
     }
 
     @Transactional
@@ -46,6 +57,25 @@ public class UsuarioService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El usuario ya existe");
         }
         return users.save(new Usuario(normalizedEmail, passwords.encode(password), normalizedRole));
+    }
+
+    @Transactional
+    public Usuario vincularPersona(UUID usuarioId, UUID personaId, UUID actorId) {
+        administradorActivo(actorId);
+        Usuario user = users.findById(usuarioId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario inexistente"));
+        var persona = personas.findById(personaId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Persona inexistente"));
+        if (user.getPersona() != null || users.existsByPersonaId(personaId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Cuenta o persona ya vinculada");
+        }
+        if ("ESTUDIANTE".equals(user.getRol()) && !estudiantes.existsByPersonaId(personaId)
+                || "APODERADO".equals(user.getRol()) && !apoderados.existsByPersonaId(personaId)
+                || !"ESTUDIANTE".equals(user.getRol()) && !"APODERADO".equals(user.getRol())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tipo de persona incompatible con la cuenta");
+        }
+        user.vincularPersona(persona);
+        return user;
     }
 
     @Transactional

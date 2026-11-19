@@ -27,6 +27,13 @@ public class UsuarioController {
                 UUID.fromString(jwt.getSubject())));
     }
 
+    @PutMapping("/{usuarioId}/persona/{personaId}")
+    public UsuarioResponse vincularPersona(@PathVariable UUID usuarioId, @PathVariable UUID personaId,
+                                          @AuthenticationPrincipal Jwt jwt) {
+        return UsuarioResponse.from(service.vincularPersona(usuarioId, personaId,
+                UUID.fromString(jwt.getSubject())));
+    }
+
     @PostMapping("/{usuarioId}/sedes/{sedeId}")
     @ResponseStatus(HttpStatus.CREATED)
     public UsuarioSedeResponse asignar(@PathVariable UUID usuarioId, @PathVariable UUID sedeId,

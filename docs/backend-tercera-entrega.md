@@ -2,7 +2,7 @@
 
 El administrador puede crear cuentas con los roles `ADMIN`, `COORDINADOR`, `SECRETARIA`, `DOCENTE`, `OPERADOR`, `TRABAJADOR`, `ESTUDIANTE` y `APODERADO`. Las cuentas requieren contraseña de al menos 12 caracteres; se guarda su hash BCrypt. La creación comprueba que el administrador siga activo en la base de datos.
 
-Las asignaciones directas a sedes corresponden a `COORDINADOR`, `SECRETARIA`, `DOCENTE`, `OPERADOR` y `TRABAJADOR`. `ADMIN` tiene alcance global. La sede de estudiantes y apoderados se obtendrá de matrícula y vínculo familiar, respectivamente; esos modelos aún no existen. Crear su cuenta permite autenticarse, pero todavía no les da acceso a expedientes, notas o información familiar. La cuenta de acceso `usuario` permanece separada de `persona`, según el modelo conceptual.
+Las asignaciones directas a sedes corresponden a `COORDINADOR`, `SECRETARIA`, `DOCENTE`, `OPERADOR` y `TRABAJADOR`. `ADMIN` tiene alcance global. La sede de estudiantes y apoderados se deriva de matrícula y vínculo familiar, respectivamente, como se describe en `backend-quinta-entrega.md`. La cuenta de acceso `usuario` permanece separada de `persona`.
 
 | Método | Ruta | Acceso | Resultado |
 |---|---|---|---|

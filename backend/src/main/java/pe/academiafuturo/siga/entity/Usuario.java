@@ -16,6 +16,9 @@ public class Usuario {
     private String rol;
     @Column(nullable = false)
     private boolean activo;
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "persona_id", unique = true)
+    private Persona persona;
 
     protected Usuario() {}
 
@@ -32,4 +35,6 @@ public class Usuario {
     public String getPasswordHash() { return passwordHash; }
     public String getRol() { return rol; }
     public boolean isActivo() { return activo; }
+    public Persona getPersona() { return persona; }
+    public void vincularPersona(Persona persona) { this.persona = persona; }
 }
