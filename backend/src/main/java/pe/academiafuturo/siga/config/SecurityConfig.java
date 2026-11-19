@@ -49,7 +49,7 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/actuator/health", "/api/auth/login").permitAll()
+                        .requestMatchers("/actuator/health", "/api/auth/login", "/api/auth/refresh", "/api/auth/logout").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/sedes").hasAuthority("SCOPE_ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/sedes").hasAuthority("SCOPE_ADMIN")
                         .anyRequest().authenticated())
