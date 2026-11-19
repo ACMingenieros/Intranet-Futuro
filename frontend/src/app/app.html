@@ -1,21 +1,20 @@
 <div class="app-shell">
-  <header class="topbar">
-    <div class="brand"><span class="brand-mark">F</span><span><strong>Futuro</strong><small>Intranet académica</small></span></div>
-    @if (token) { <button type="button" class="text-button" (click)="salir()">Cerrar sesión</button> }
-  </header>
+  @if (token) {
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">F</span><span><strong>Futuro</strong><small>Intranet académica</small></span></div>
+      <button type="button" class="text-button" (click)="salir()">Cerrar sesión</button>
+    </header>
+  }
 
-  <main class="content">
+  <main class="content" [class.login-content]="!token">
     @if (!token) {
       <div class="login-layout">
-        <section class="login-visual" aria-label="Academia Preuniversitaria Futuro">
-          <img src="/futuro.jpg" alt="Logo de la Academia Preuniversitaria Futuro" />
-          <div class="login-visual-copy"><span class="visual-rule"></span><p>Una academia conectada, una gestión más simple.</p></div>
-        </section>
         <section class="login-panel" aria-labelledby="login-title">
           <div class="login-panel-inner">
+            <img class="login-logo" src="/futuro.jpg" alt="Academia Preuniversitaria Futuro" />
             <p class="eyebrow">SIGA · Intranet académica</p>
             <h1 id="login-title">Bienvenido de nuevo</h1>
-            <p class="intro">Ingresa para gestionar la asistencia de tus clases.</p>
+            <p class="intro">Ingresa para gestionar tus clases y asistencias.</p>
             <form novalidate (ngSubmit)="ingresar()">
               <label for="email">Correo electrónico</label>
               <input id="email" name="email" type="email" inputmode="email" placeholder="tu.correo@academia.pe" autocomplete="username" [(ngModel)]="email" />
@@ -26,6 +25,10 @@
             </form>
             <p class="login-footnote">¿Necesitas acceso? Comunícate con administración.</p>
           </div>
+        </section>
+        <section class="login-visual" aria-label="Estudiantes preuniversitarios trabajando juntos">
+          <img src="/estudiantes-preuniversitarios.webp" alt="Estudiantes preuniversitarios estudiando en grupo" />
+          <div class="login-visual-copy"><span class="visual-rule"></span><p>Tu futuro comienza con cada clase.</p></div>
         </section>
       </div>
     } @else {
