@@ -1,32 +1,47 @@
 import { CommonModule } from '@angular/common';
 import { Component } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ButtonModule } from 'primeng/button';
+import { CardModule } from 'primeng/card';
+import { DialogModule } from 'primeng/dialog';
+import { InputTextModule } from 'primeng/inputtext';
+import { SelectModule } from 'primeng/select';
+import { TableModule } from 'primeng/table';
+import { TagModule } from 'primeng/tag';
 
-type View = 'resumen' | 'organizacion' | 'estudiantes' | 'apoderados' | 'matriculas' | 'personal' |
-  'asistencias' | 'academico' | 'simulacros' | 'comunicaciones' | 'portales' | 'reportes' | 'configuracion';
+type View = 'resumen' | 'organizacion' | 'estudiantes' | 'apoderados' | 'personal' |
+  'asistencias' | 'simulacros' | 'comunicaciones' | 'portales' | 'reportes' | 'configuracion' | 'pagos';
 
 interface NavChild { id: string; label: string; }
 interface NavModule { id: View; label: string; number: string; children: NavChild[]; }
 interface Student { id: string; name: string; document: string; group: string; cycle: string; sede: string; status: string; }
 interface Matadero { id: string; title: string; cycle: string; date: string; questions: number; alternatives: number; status: string; }
 interface ExamResult { examId: string; student: string; document: string; type: string; correct: number; wrong: number; blank: number; score: number; }
+interface Sede { id: number; name: string; address: string; classrooms: number; groups: number; students: number; }
+interface Cycle { id: number; name: string; start: string; end: string; status: 'Activo' | 'Programado'; }
+interface Classroom { id: number; name: string; schedule: string; shift: 'Mañana' | 'Tarde'; students: number; sedeId: number; }
+type DeleteTarget = { kind: 'sede' | 'cycle' | 'classroom'; id: number; name: string };
 
 @Component({
   selector: 'app-root',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, ButtonModule, CardModule, DialogModule, InputTextModule, SelectModule, TableModule, TagModule],
   styleUrl: './app.scss',
   templateUrl: './app.html',
 })
 export class App {
   preview = false;
+  passwordVisible = false;
   view: View = 'resumen';
   selectedSede = 'Todas las sedes';
   search = '';
   mobileMenu = false;
+  sidebarCollapsed = false;
   modal = '';
+  get modalVisible(): boolean { return !!this.modal; }
+  set modalVisible(visible: boolean) { if (!visible) this.closeModal(); }
   absent = new Set<string>(['EST-004']);
-  expandedModule: View | null = 'resumen';
-  submodule = 'general';
+  expandedModule: View | null = null;
+  submodule = '';
   selectedExam = 'MAT-02';
   resultQuery = '';
   sortDescending = true;
@@ -36,17 +51,42 @@ export class App {
   pointsCorrect = 4;
   penaltyWrong = 1;
   selectedFileName = '';
+  sedeName = '';
+  sedeAddress = '';
+  sedes: Sede[] = [
+    { id: 1, name: 'Centro', address: 'Av. Principal 120', classrooms: 12, groups: 14, students: 286 },
+    { id: 2, name: 'Norte', address: 'Jr. Los Álamos 450', classrooms: 9, groups: 10, students: 200 },
+  ];
+  cycleName = '';
+  cycleStart = '';
+  cycleEnd = '';
+  cycleStatus: Cycle['status'] = 'Programado';
+  cycles: Cycle[] = [
+    { id: 1, name: 'Ordinario 2027-I', start: '2027-01-04', end: '2027-06-25', status: 'Activo' },
+    { id: 2, name: 'Intensivo 2027-I', start: '2027-01-04', end: '2027-03-26', status: 'Activo' },
+    { id: 3, name: 'Ordinario 2027-II', start: '2027-07-05', end: '2027-12-17', status: 'Programado' },
+  ];
+  classrooms: Classroom[] = [];
+  classroomName = '';
+  classroomSchedule = '';
+  classroomShift: Classroom['shift'] = 'Mañana';
+  classroomSedeId: number | null = null;
+  editingId: number | null = null;
+  deleteTarget: DeleteTarget | null = null;
+  readonly cycleStatusOptions = [{ label: 'Programado', value: 'Programado' }, { label: 'Activo', value: 'Activo' }];
+  readonly shiftOptions = [{ label: 'Mañana', value: 'Mañana' }, { label: 'Tarde', value: 'Tarde' }];
+  get sedeOptions(): { label: string; value: number }[] { return this.sedes.map(sede => ({ label: sede.name, value: sede.id })); }
+  get sedeFilterOptions(): { label: string; value: string }[] { return [{ label: 'Todas las sedes', value: 'Todas las sedes' }, ...this.sedes.map(sede => ({ label: sede.name, value: sede.name }))]; }
 
   readonly navigation: NavModule[] = [
-    { id: 'resumen', label: 'Inicio', number: '01', children: [{ id: 'general', label: 'Resumen general' }] },
-    { id: 'organizacion', label: 'Organización', number: '02', children: [{ id: 'sedes', label: 'Sedes' }, { id: 'periodos', label: 'Períodos y ciclos' }, { id: 'grupos', label: 'Grupos y horarios' }] },
-    { id: 'estudiantes', label: 'Estudiantes', number: '03', children: [{ id: 'fichas', label: 'Fichas de estudiantes' }, { id: 'carnes', label: 'Carnés QR' }] },
+    { id: 'resumen', label: 'Dashboard', number: '01', children: [] },
+    { id: 'organizacion', label: 'Organización', number: '02', children: [{ id: 'sedes', label: 'Sedes' }, { id: 'periodos', label: 'Ciclo' }, { id: 'aulas', label: 'Aulas' }] },
+    { id: 'estudiantes', label: 'Estudiantes', number: '03', children: [] },
     { id: 'apoderados', label: 'Apoderados', number: '04', children: [{ id: 'directorio', label: 'Directorio' }, { id: 'vinculos', label: 'Vínculos y avisos' }] },
-    { id: 'matriculas', label: 'Matrículas', number: '05', children: [{ id: 'inscripciones', label: 'Inscripciones' }, { id: 'traslados', label: 'Traslados e historial' }, { id: 'importacion', label: 'Importación' }] },
     { id: 'personal', label: 'Personal y accesos', number: '06', children: [{ id: 'usuarios', label: 'Usuarios' }, { id: 'roles', label: 'Roles y sedes' }] },
     { id: 'asistencias', label: 'Asistencia', number: '07', children: [{ id: 'lista', label: 'Pase por lista' }, { id: 'qr', label: 'Escaneo QR' }, { id: 'justificaciones', label: 'Justificaciones' }] },
-    { id: 'academico', label: 'Gestión académica', number: '08', children: [{ id: 'cursos', label: 'Cursos' }, { id: 'evaluaciones', label: 'Evaluaciones y notas' }] },
     { id: 'simulacros', label: 'Mataderos', number: '09', children: [{ id: 'programacion', label: 'Programación' }, { id: 'resultados', label: 'Resultados' }, { id: 'puntajes', label: 'Esquemas de puntaje' }, { id: 'ranking', label: 'Ranking y evolución' }, { id: 'importar', label: 'Importar Excel' }] },
+    { id: 'pagos', label: 'Pagos', number: '14', children: [{ id: 'cuentas', label: 'Estado de pagos' }, { id: 'historial', label: 'Historial' }] },
     { id: 'comunicaciones', label: 'Comunicaciones', number: '10', children: [{ id: 'comunicados', label: 'Comunicados' }, { id: 'notificaciones', label: 'Notificaciones' }] },
     { id: 'portales', label: 'Portales', number: '11', children: [{ id: 'estudiante', label: 'Portal estudiante' }, { id: 'apoderado', label: 'Portal apoderado' }] },
     { id: 'reportes', label: 'Reportes', number: '12', children: [{ id: 'asistencia', label: 'Asistencia' }, { id: 'rendimiento', label: 'Rendimiento' }, { id: 'comparativas', label: 'Comparativas por sede' }] },
@@ -55,13 +95,13 @@ export class App {
 
   readonly moduleIcons: Record<View, string> = {
     resumen: 'home', organizacion: 'building', estudiantes: 'users', apoderados: 'heart',
-    matriculas: 'clipboard', personal: 'shield', asistencias: 'check', academico: 'book',
+    personal: 'shield', asistencias: 'check',
     simulacros: 'target', comunicaciones: 'message', portales: 'monitor', reportes: 'chart',
-    configuracion: 'settings',
+    configuracion: 'settings', pagos: 'clipboard',
   };
 
   readonly childIcons: Record<string, string> = {
-    general: 'chart', sedes: 'building', periodos: 'calendar', grupos: 'users',
+    general: 'chart', sedes: 'building', periodos: 'calendar', aulas: 'book',
     fichas: 'id', carnes: 'qr', directorio: 'users', vinculos: 'heart',
     inscripciones: 'clipboard', traslados: 'arrows', importacion: 'upload',
     usuarios: 'users', roles: 'shield', lista: 'check', qr: 'qr', justificaciones: 'file',
@@ -122,7 +162,7 @@ export class App {
   ];
 
   get current(): NavModule { return this.navigation.find(item => item.id === this.view)!; }
-  get currentSubmodule(): string { return this.current.children.find(item => item.id === this.submodule)?.label ?? this.current.children[0].label; }
+  get currentSubmodule(): string { return this.current.children.find(item => item.id === this.submodule)?.label ?? this.current.label; }
   get currentMatadero(): Matadero { return this.mataderos.find(item => item.id === this.selectedExam)!; }
   get filteredResults(): ExamResult[] {
     const query = this.resultQuery.trim().toLocaleLowerCase('es');
@@ -140,13 +180,13 @@ export class App {
   get attendanceStudents(): Student[] { return this.students.filter(student => student.group === 'Intensivo A'); }
   get presentCount(): number { return this.attendanceStudents.length - this.absent.size; }
 
-  openPreview(): void { this.preview = true; this.view = 'resumen'; this.submodule = 'general'; this.expandedModule = 'resumen'; }
+  openPreview(): void { this.passwordVisible = false; this.preview = true; this.view = 'resumen'; this.submodule = ''; this.expandedModule = null; }
   backToLogin(): void { this.preview = false; this.mobileMenu = false; this.modal = ''; }
   toggleModule(view: View): void { this.expandedModule = this.expandedModule === view ? null : view; }
   navigate(view: View, submodule?: string): void {
     this.view = view;
-    this.submodule = submodule ?? this.navigation.find(item => item.id === view)!.children[0].id;
-    this.expandedModule = view;
+    this.submodule = submodule ?? this.navigation.find(item => item.id === view)?.children[0]?.id ?? '';
+    this.expandedModule = view === 'resumen' ? null : view;
     this.search = ''; this.mobileMenu = false; this.modal = '';
   }
   toggleAbsent(id: string, event: Event): void {
@@ -155,7 +195,80 @@ export class App {
     this.absent = next;
   }
   showModal(title: string): void { this.modal = title; }
-  closeModal(): void { this.modal = ''; }
+  openSedeForm(sede?: Sede): void {
+    this.editingId = sede?.id ?? null; this.sedeName = sede?.name ?? ''; this.sedeAddress = sede?.address ?? '';
+    this.modal = sede ? 'Editar sede' : 'Nueva sede';
+  }
+  openCycleForm(cycle?: Cycle): void {
+    this.editingId = cycle?.id ?? null;
+    this.cycleName = cycle?.name ?? ''; this.cycleStart = cycle?.start ?? '';
+    this.cycleEnd = cycle?.end ?? ''; this.cycleStatus = cycle?.status ?? 'Programado';
+    this.modal = cycle ? 'Editar ciclo' : 'Nuevo ciclo';
+  }
+  get cycleDatesValid(): boolean { return !!this.cycleStart && !!this.cycleEnd && this.cycleEnd >= this.cycleStart; }
+  saveCycle(): void {
+    const name = this.cycleName.trim();
+    if (!name || !this.cycleDatesValid) return;
+    if (this.editingId !== null) {
+      this.cycles = this.cycles.map(cycle => cycle.id === this.editingId ? { ...cycle, name, start: this.cycleStart, end: this.cycleEnd, status: this.cycleStatus } : cycle);
+    } else {
+      this.cycles = [...this.cycles, { id: Date.now(), name, start: this.cycleStart, end: this.cycleEnd, status: this.cycleStatus }];
+    }
+    this.closeModal();
+  }
+  formatCycleDate(value: string): string {
+    const [year, month, day] = value.split('-').map(Number);
+    return new Intl.DateTimeFormat('es-PE', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(year, month - 1, day)));
+  }
+  saveSede(): void {
+    const name = this.sedeName.trim();
+    const address = this.sedeAddress.trim();
+    if (!name || !address) return;
+    if (this.editingId !== null) {
+      const previousName = this.sedes.find(sede => sede.id === this.editingId)?.name;
+      this.sedes = this.sedes.map(sede => sede.id === this.editingId ? { ...sede, name, address } : sede);
+      if (this.selectedSede === previousName) this.selectedSede = name;
+    } else {
+      this.sedes = [...this.sedes, { id: Date.now(), name, address, classrooms: 0, groups: 0, students: 0 }];
+    }
+    this.closeModal();
+  }
+  openClassroomForm(classroom?: Classroom): void {
+    this.editingId = classroom?.id ?? null;
+    this.classroomName = classroom?.name ?? ''; this.classroomSchedule = classroom?.schedule ?? '';
+    this.classroomShift = classroom?.shift ?? 'Mañana'; this.classroomSedeId = classroom?.sedeId ?? this.sedes[0]?.id ?? null;
+    this.modal = classroom ? 'Editar aula' : 'Nueva aula';
+  }
+  saveClassroom(): void {
+    const name = this.classroomName.trim(); const schedule = this.classroomSchedule.trim();
+    if (!name || !schedule || this.classroomSedeId === null || !this.sedes.some(sede => sede.id === this.classroomSedeId)) return;
+    if (this.editingId !== null) {
+      this.classrooms = this.classrooms.map(classroom => classroom.id === this.editingId ? { ...classroom, name, schedule, shift: this.classroomShift, sedeId: this.classroomSedeId! } : classroom);
+    } else {
+      this.classrooms = [...this.classrooms, { id: Date.now(), name, schedule, shift: this.classroomShift, sedeId: this.classroomSedeId, students: 0 }];
+    }
+    this.closeModal();
+  }
+  sedeNameFor(id: number): string { return this.sedes.find(sede => sede.id === id)?.name ?? '—'; }
+  classroomCountFor(id: number): number { return this.classrooms.filter(classroom => classroom.sedeId === id).length; }
+  confirmDelete(kind: DeleteTarget['kind'], id: number, name: string): void {
+    this.deleteTarget = { kind, id, name }; this.modal = 'Confirmar eliminación';
+  }
+  deleteConfirmed(): void {
+    const target = this.deleteTarget;
+    if (!target) return;
+    if (target.kind === 'sede') {
+      if (this.classroomCountFor(target.id)) return;
+      this.sedes = this.sedes.filter(sede => sede.id !== target.id);
+      if (this.selectedSede === target.name) this.selectedSede = 'Todas las sedes';
+    } else if (target.kind === 'cycle') {
+      this.cycles = this.cycles.filter(cycle => cycle.id !== target.id);
+    } else {
+      this.classrooms = this.classrooms.filter(classroom => classroom.id !== target.id);
+    }
+    this.closeModal();
+  }
+  closeModal(): void { this.modal = ''; this.deleteTarget = null; this.editingId = null; }
   selectFile(event: Event): void {
     this.selectedFileName = (event.target as HTMLInputElement).files?.[0]?.name ?? '';
   }
