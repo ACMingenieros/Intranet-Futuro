@@ -8,17 +8,16 @@ Angular 22 + Spring Boot 4.1.2 (Java 21) + PostgreSQL. La intranet y la API se s
 ### Opción A: con Docker Desktop (recomendada)
 
 1. Abre Docker Desktop.
-2. Doble clic en `iniciar.bat`. La primera vez tarda varios minutos y necesita internet.
+2. En la carpeta del proyecto ejecuta `docker compose up -d --build`. La primera vez tarda varios minutos y necesita internet.
 3. Se abre `http://localhost:8080`.
 
 ### Opción B: sin Docker
 
-Requiere JDK 21 o superior, Node.js 24 LTS y PostgreSQL instalado. Doble clic en `iniciar-sin-docker.bat`.
-La primera vez pide la contraseña del usuario `postgres` para crear la base `siga`. La ventana debe quedar abierta.
+Requiere JDK 21 o superior, Node.js 24 LTS y PostgreSQL instalado. Crea la base `siga` y arranca el servidor con las variables de la sección Desarrollo.
 
 ### Primer ingreso
 
-Usuario `superadmin`. La contraseña temporal está en el archivo `.env` (línea `BOOTSTRAP_ADMIN_PASSWORD`), que los scripts crean solos.
+Usuario `superadmin`. La contraseña temporal está en el archivo `.env` (línea `BOOTSTRAP_ADMIN_PASSWORD`). Debes crear ese archivo tú: ya no hay script que lo genere.
 El sistema obliga a cambiarla. No compartas `.env`.
 
 ## Puesta en marcha
@@ -40,7 +39,7 @@ ni la publiques en internet sin HTTPS (y entonces `REFRESH_COOKIE_SECURE=true`).
 
 ## Respaldos
 
-`respaldar.bat` (con Docker y el sistema encendido) deja una copia en `respaldos\`. Hazlo a diario y guarda copias fuera de esa PC.
+**Pendiente:** el script de respaldo diario (`respaldar.bat`) se quitó del repositorio y aún no hay un reemplazo probado. Mientras tanto no hay respaldo automático. Cuando exista, guarda las copias fuera de esa PC.
 El botón «Exportar todo» genera un Excel para consulta; no sirve para restaurar.
 
 Restaurar en PowerShell (reemplaza el contenido actual de la base):
@@ -65,12 +64,16 @@ docker compose --profile admin up -d       # añade pgAdmin en http://localhost:
 No uses `docker compose down -v`: borra la base de datos.
 La base de esta versión usa el volumen `siga_datos`. El volumen de la versión anterior (`postgres_data`) no se toca ni se usa.
 
+## Control de cambios
+
+Cada cambio al proyecto se hace commit en la rama `Marcos`, con una descripción breve de lo que se hizo en español (por ejemplo: `feat: foto del alumno en el panel`).
+Después se sube a `origin/Marcos`. No se commitean `.env`, respaldos ni claves.
+
 ## Desarrollo
 
 - Servidor: `backend/`, con las variables `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`, `JWT_SECRET` y `BOOTSTRAP_ADMIN_PASSWORD`; `mvnw spring-boot:run`.
 - Interfaz: `frontend/`, `npm ci` y `npm start` (http://localhost:4200, redirige `/api` al puerto 8080). Pruebas: `npm test`.
-- Pruebas de la API: `pruebas/api_test.py` (Python con `requests` y `openpyxl`, y `psql`). **Solo contra una base vacía y desechable**:
-  arranca con `BOOTSTRAP_ADMIN_PASSWORD=Temporal-Prueba-1` y define `BASE`, `DB`, `PGHOST`, `PGPORT`, `PGUSER` y `PGPASSWORD`.
+- Pruebas de la API: **pendiente.** La suite `pruebas/api_test.py` se quitó del repositorio y no tiene reemplazo todavía.
 - Reglas del negocio y permisos: `docs/intranet-academia.md`.
 
 ## Si se pierde la contraseña del superadministrador
