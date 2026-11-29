@@ -4,3 +4,8 @@
 **/target/
 **/node_modules/
 **/.angular/
+**/dist/
+backend/src/main/resources/static/
+respaldos/
+_respaldo*/
+__pycache__/

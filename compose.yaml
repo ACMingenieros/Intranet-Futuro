@@ -1,4 +1,5 @@
 name: intranet-futuro
+
 services:
   postgres:
     image: postgres:18.7
@@ -7,50 +8,42 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-siga}
       POSTGRES_USER: ${POSTGRES_USER:-siga_app}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
-    ports:
-      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+      TZ: ${APP_ZONE:-America/Lima}
     volumes:
-      - postgres_data:/var/lib/postgresql
+      - siga_datos:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
       interval: 5s
       timeout: 5s
-      retries: 12
-    networks: [siga]
-  api:
-    build: ./backend
+      retries: 20
+
+  app:
+    build: .
     restart: unless-stopped
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-siga}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-siga_app}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
       JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en .env}
-      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:?Define BOOTSTRAP_ADMIN_EMAIL en .env}
+      BOOTSTRAP_ADMIN_LOGIN: ${BOOTSTRAP_ADMIN_LOGIN:-superadmin}
       BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:?Define BOOTSTRAP_ADMIN_PASSWORD en .env}
-      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:4200}
+      APP_ZONE: ${APP_ZONE:-America/Lima}
+      TZ: ${APP_ZONE:-America/Lima}
       REFRESH_COOKIE_SECURE: ${REFRESH_COOKIE_SECURE:-false}
     ports:
-      - "127.0.0.1:${API_PORT:-8080}:8080"
+      # 127.0.0.1 = solo esta computadora. 0.0.0.0 = también tablets y PCs de la red local.
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-8080}:8080"
     depends_on:
       postgres:
         condition: service_healthy
-    networks: [siga]
-  frontend:
-    build: ./frontend
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:${FRONTEND_PORT:-4200}:4200"
-    volumes:
-      - ./frontend:/workspace
-      - frontend_node_modules:/workspace/node_modules
-    networks: [siga]
+
   pgadmin:
     image: dpage/pgadmin4:9.19
     profiles: [admin]
     restart: unless-stopped
     environment:
-      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:?Define PGADMIN_EMAIL en .env}
-      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:?Define PGADMIN_PASSWORD en .env}
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@example.com}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-}
       PGADMIN_DISABLE_POSTFIX: "1"
     ports:
       - "127.0.0.1:${PGADMIN_PORT:-5050}:80"
@@ -59,10 +52,7 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    networks: [siga]
-networks:
-  siga:
+
 volumes:
-  postgres_data:
+  siga_datos:
   pgadmin_data:
-  frontend_node_modules:

@@ -1,55 +1,46 @@
 package pe.academiafuturo.siga.controller;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
-import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
-import pe.academiafuturo.siga.dto.CrearUsuarioRequest;
-import pe.academiafuturo.siga.dto.UsuarioResponse;
-import pe.academiafuturo.siga.dto.UsuarioSedeResponse;
 import pe.academiafuturo.siga.service.UsuarioService;
 
 @RestController
 @RequestMapping("/api/usuarios")
+@PreAuthorize("hasAuthority('USUARIOS')")
 public class UsuarioController {
-    private final UsuarioService service;
+    private final UsuarioService usuarios;
 
-    public UsuarioController(UsuarioService service) { this.service = service; }
+    public UsuarioController(UsuarioService usuarios) {
+        this.usuarios = usuarios;
+    }
+
+    public record Clave(String clave) {
+    }
+
+    @GetMapping
+    public List<Map<String, Object>> listar() {
+        return usuarios.listar();
+    }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public UsuarioResponse crear(@Valid @RequestBody CrearUsuarioRequest request,
-                                 @AuthenticationPrincipal Jwt jwt) {
-        return UsuarioResponse.from(service.crear(request.email(), request.password(), request.rol(),
-                UUID.fromString(jwt.getSubject())));
+    public Map<String, UUID> crear(@RequestBody UsuarioService.Datos datos) {
+        return Map.of("id", usuarios.crear(datos));
     }
 
-    @PutMapping("/{usuarioId}/persona/{personaId}")
-    public UsuarioResponse vincularPersona(@PathVariable UUID usuarioId, @PathVariable UUID personaId,
-                                          @AuthenticationPrincipal Jwt jwt) {
-        return UsuarioResponse.from(service.vincularPersona(usuarioId, personaId,
-                UUID.fromString(jwt.getSubject())));
-    }
-
-    @PostMapping("/{usuarioId}/sedes/{sedeId}")
-    @ResponseStatus(HttpStatus.CREATED)
-    public UsuarioSedeResponse asignar(@PathVariable UUID usuarioId, @PathVariable UUID sedeId,
-                                      @AuthenticationPrincipal Jwt jwt) {
-        return UsuarioSedeResponse.from(service.asignar(usuarioId, sedeId, UUID.fromString(jwt.getSubject())));
-    }
-
-    @DeleteMapping("/{usuarioId}/sedes/{sedeId}")
+    @PutMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void revocar(@PathVariable UUID usuarioId, @PathVariable UUID sedeId,
-                        @AuthenticationPrincipal Jwt jwt) {
-        service.revocar(usuarioId, sedeId, UUID.fromString(jwt.getSubject()));
+    public void editar(@PathVariable UUID id, @RequestBody UsuarioService.Datos datos) {
+        usuarios.editar(id, datos);
     }
 
-    @GetMapping("/{usuarioId}/sedes")
-    public List<UsuarioSedeResponse> historial(@PathVariable UUID usuarioId) {
-        return service.historial(usuarioId).stream().map(UsuarioSedeResponse::from).toList();
+    @PostMapping("/{id}/clave")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void clave(@PathVariable UUID id, @RequestBody Clave body) {
+        usuarios.restablecerClave(id, body.clave());
     }
 }

@@ -1,0 +1,12 @@
+**/node_modules
+**/.angular
+**/dist
+**/target
+backend/src/main/resources/static
+.env
+.env.*
+_respaldo*
+respaldos
+docs
+pruebas
+.git

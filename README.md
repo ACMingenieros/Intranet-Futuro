@@ -1,42 +1,79 @@
-# Intranet Futuro — SIGA
+# Intranet Futuro (SIGA)
 
-Base local de desarrollo del intranet preuniversitario: Angular 22 + PrimeNG 22, Spring Boot 4.1.2 con Java 21, PostgreSQL 18.7 y pgAdmin 9.19.
+Intranet de la Academia Preuniversitaria Futuro: asistencia por DNI, mataderos, alumnos, pagos y registro de actividad.
+Angular 22 + Spring Boot 4.1.2 (Java 21) + PostgreSQL. La intranet y la API se sirven desde un solo servidor.
 
-## Requisitos
+## Arrancar
 
-- Docker Desktop con motor Linux e integración WSL habilitada.
-- Ejecutar los comandos desde `/home/master/Intranet Futuro` en Ubuntu.
+### Opción A: con Docker Desktop (recomendada)
 
-## Primer arranque
+1. Abre Docker Desktop.
+2. Doble clic en `iniciar.bat`. La primera vez tarda varios minutos y necesita internet.
+3. Se abre `http://localhost:8080`.
 
-```bash
-cp .env.example .env
-# Cambiar POSTGRES_PASSWORD y PGADMIN_PASSWORD por valores propios
-docker compose --profile admin up --build -d
-docker compose --profile admin ps
+### Opción B: sin Docker
+
+Requiere JDK 21 o superior, Node.js 24 LTS y PostgreSQL instalado. Doble clic en `iniciar-sin-docker.bat`.
+La primera vez pide la contraseña del usuario `postgres` para crear la base `siga`. La ventana debe quedar abierta.
+
+### Primer ingreso
+
+Usuario `superadmin`. La contraseña temporal está en el archivo `.env` (línea `BOOTSTRAP_ADMIN_PASSWORD`), que los scripts crean solos.
+El sistema obliga a cambiarla. No compartas `.env`.
+
+## Puesta en marcha
+
+1. **Configuración**: nombre de la academia. Si quieres explorar, «Cargar datos de ejemplo» (solo con el sistema vacío) y después «Quitar».
+2. **Aulas y ciclos**: el nombre del aula dice turno y local. Define hora de entrada y tolerancia: con eso se decide la tardanza.
+3. **Estudiantes**: registra o importa desde Excel.
+4. **Usuarios**: crea director, secretaría y auxiliares. A cada auxiliar asígnale sus aulas.
+5. **Pagos > Configuración**: monto y día de pago. Con monto 0 no se generan cuotas.
+6. El auxiliar entra con su usuario, abre **Marcar asistencia** y deja la pantalla a la vista. Para cerrarla se pide su contraseña.
+
+## Usar en tablets u otras PC de la red local
+
+En `.env` cambia `APP_BIND=0.0.0.0`, vuelve a ejecutar el arranque y entra desde la otra máquina a `http://IP-DE-ESTA-PC:8080`
+(permite el puerto en el firewall de Windows).
+
+Con HTTP las contraseñas viajan sin cifrar. Sirve para una red propia y cerrada; no la uses en un Wi-Fi compartido con alumnos
+ni la publiques en internet sin HTTPS (y entonces `REFRESH_COOKIE_SECURE=true`).
+
+## Respaldos
+
+`respaldar.bat` (con Docker y el sistema encendido) deja una copia en `respaldos\`. Hazlo a diario y guarda copias fuera de esa PC.
+El botón «Exportar todo» genera un Excel para consulta; no sirve para restaurar.
+
+Restaurar en PowerShell (reemplaza el contenido actual de la base):
+
+```powershell
+docker compose stop app
+docker compose cp respaldos\ARCHIVO.dump postgres:/tmp/restaurar.dump
+docker compose exec -T postgres sh -c 'pg_restore -U $POSTGRES_USER -d $POSTGRES_DB --clean --if-exists --single-transaction /tmp/restaurar.dump'
+docker compose start app
 ```
 
-La configuración local actual ya tiene un `.env` con contraseñas generadas. Ese archivo está excluido de Git.
+Sin Docker usa `pg_dump` y `pg_restore` de tu instalación.
 
-| Servicio | Dirección |
-|---|---|
-| Angular | http://localhost:4200 |
-| API / salud | http://localhost:8080/actuator/health |
-| pgAdmin | http://localhost:5050 |
-| PostgreSQL | localhost:5432 |
-
-Para entrar a pgAdmin, use `PGADMIN_EMAIL` y `PGADMIN_PASSWORD` de `.env`. Para registrar la base, use host `postgres`, puerto `5432`, base `POSTGRES_DB`, usuario `POSTGRES_USER` y contraseña `POSTGRES_PASSWORD`.
-
-## Comandos
+## Comandos útiles (Docker)
 
 ```bash
-docker compose --profile admin logs -f
-docker compose --profile admin down
-docker compose --profile admin up --build -d
+docker compose logs -f app
+docker compose down                        # apaga y conserva los datos
+docker compose --profile admin up -d       # añade pgAdmin en http://localhost:5050
 ```
 
-`down` conserva los volúmenes de PostgreSQL y pgAdmin. Evite `down -v` si necesita conservar los datos locales.
+No uses `docker compose down -v`: borra la base de datos.
+La base de esta versión usa el volumen `siga_datos`. El volumen de la versión anterior (`postgres_data`) no se toca ni se usa.
 
-El frontend sirve el proyecto Angular en modo desarrollo y enruta `/api` hacia Spring Boot. El backend se ejecuta desde un JAR construido en la imagen. Tras cambios de código del backend, reconstruya la imagen con `docker compose up --build -d`.
+## Desarrollo
 
-El backend ya incluye inicio de sesión JWT y lectura/creación de sedes. La cuenta inicial usa las variables `BOOTSTRAP_ADMIN_EMAIL` y `BOOTSTRAP_ADMIN_PASSWORD` de `.env`. Véase `docs/backend-primera-entrega.md` para rutas y alcance; los demás módulos siguen la especificación de `docs/`.
+- Servidor: `backend/`, con las variables `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`, `JWT_SECRET` y `BOOTSTRAP_ADMIN_PASSWORD`; `mvnw spring-boot:run`.
+- Interfaz: `frontend/`, `npm ci` y `npm start` (http://localhost:4200, redirige `/api` al puerto 8080). Pruebas: `npm test`.
+- Pruebas de la API: `pruebas/api_test.py` (Python con `requests` y `openpyxl`, y `psql`). **Solo contra una base vacía y desechable**:
+  arranca con `BOOTSTRAP_ADMIN_PASSWORD=Temporal-Prueba-1` y define `BASE`, `DB`, `PGHOST`, `PGPORT`, `PGUSER` y `PGPASSWORD`.
+- Reglas del negocio y permisos: `docs/intranet-academia.md`.
+
+## Si se pierde la contraseña del superadministrador
+
+Otro superadministrador puede restablecerla. Si no hay otro: en la base ejecuta `UPDATE usuario SET activo = FALSE WHERE rol = 'SUPERADMIN';`,
+cambia en `.env` `BOOTSTRAP_ADMIN_LOGIN` por un usuario nuevo (y la contraseña) y reinicia.

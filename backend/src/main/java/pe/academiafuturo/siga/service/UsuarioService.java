@@ -1,121 +1,119 @@
 package pe.academiafuturo.siga.service;
 
-import java.util.List;
-import java.util.Set;
-import java.util.UUID;
-import org.springframework.http.HttpStatus;
-import org.springframework.security.crypto.password.PasswordEncoder;
+import java.util.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
-import pe.academiafuturo.siga.entity.Usuario;
-import pe.academiafuturo.siga.entity.UsuarioSede;
-import pe.academiafuturo.siga.repository.SedeRepository;
-import pe.academiafuturo.siga.repository.UsuarioRepository;
-import pe.academiafuturo.siga.repository.UsuarioSedeRepository;
-import pe.academiafuturo.siga.repository.PersonaRepository;
-import pe.academiafuturo.siga.repository.EstudianteRepository;
-import pe.academiafuturo.siga.repository.ApoderadoRepository;
+import pe.academiafuturo.siga.common.ApiException;
+import pe.academiafuturo.siga.common.Auditoria;
+import pe.academiafuturo.siga.common.Db;
+import pe.academiafuturo.siga.common.Texto;
+import pe.academiafuturo.siga.security.*;
 
 @Service
 public class UsuarioService {
-    private static final Set<String> ROLES_USUARIO = Set.of(
-            "ADMIN", "COORDINADOR", "SECRETARIA", "DOCENTE", "OPERADOR", "TRABAJADOR",
-            "ESTUDIANTE", "APODERADO");
-    private static final Set<String> ROLES_CON_SEDE = Set.of(
-            "COORDINADOR", "SECRETARIA", "DOCENTE", "OPERADOR", "TRABAJADOR");
-    private final UsuarioRepository users;
-    private final SedeRepository sedes;
-    private final UsuarioSedeRepository assignments;
-    private final PasswordEncoder passwords;
-    private final PersonaRepository personas;
-    private final EstudianteRepository estudiantes;
-    private final ApoderadoRepository apoderados;
+    private final Db db;
+    private final Claves claves;
+    private final Auditoria bitacora;
 
-    public UsuarioService(UsuarioRepository users, SedeRepository sedes,
-                          UsuarioSedeRepository assignments, PasswordEncoder passwords,
-                          PersonaRepository personas, EstudianteRepository estudiantes,
-                          ApoderadoRepository apoderados) {
-        this.users = users;
-        this.sedes = sedes;
-        this.assignments = assignments;
-        this.passwords = passwords;
-        this.personas = personas;
-        this.estudiantes = estudiantes;
-        this.apoderados = apoderados;
+    public UsuarioService(Db db, Claves claves, Auditoria bitacora) {
+        this.db = db;
+        this.claves = claves;
+        this.bitacora = bitacora;
+    }
+
+    public record Datos(String login, String nombre, Rol rol, List<UUID> aulaIds, Boolean activo, String clave) {
+    }
+
+    public List<Map<String, Object>> listar() {
+        var users = db.list("""
+                SELECT id, login, nombre, rol, activo, debe_cambiar_clave AS "debeCambiarClave",
+                       (SELECT max(fecha) FROM bitacora b WHERE b.usuario_id = u.id AND b.accion = 'LOGIN') AS "ultimoIngreso"
+                  FROM usuario u ORDER BY activo DESC, nombre
+                """);
+        Map<Object, List<Object>> aulas = new HashMap<>();
+        db.list("SELECT usuario_id AS u, aula_id AS a FROM usuario_aula")
+                .forEach(r -> aulas.computeIfAbsent(r.get("u"), k -> new ArrayList<>()).add(r.get("a")));
+        users.forEach(u -> u.put("aulaIds", aulas.getOrDefault(u.get("id"), List.of())));
+        return users;
     }
 
     @Transactional
-    public Usuario crear(String email, String password, String rol, UUID actorId) {
-        administradorActivo(actorId);
-        String normalizedEmail = email.trim().toLowerCase();
-        String normalizedRole = rol.trim().toUpperCase();
-        if (!ROLES_USUARIO.contains(normalizedRole)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Rol no permitido");
-        }
-        if (users.existsByEmailIgnoreCase(normalizedEmail)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "El usuario ya existe");
-        }
-        return users.save(new Usuario(normalizedEmail, passwords.encode(password), normalizedRole));
+    public UUID crear(Datos d) {
+        String login = d.login() == null ? "" : d.login().trim().toLowerCase();
+        if (!login.matches("[a-z0-9._@-]{3,60}"))
+            throw ApiException.bad("El usuario debe tener de 3 a 60 caracteres: letras sin tilde, números, punto, guion o @");
+        String nombre = nombre(d.nombre());
+        if (d.rol() == null) throw ApiException.bad("Elige un rol");
+        if (db.count("SELECT count(*) FROM usuario WHERE lower(login) = :login", Db.p("login", login)) > 0)
+            throw ApiException.conflict("Ese nombre de usuario ya existe");
+        UUID id = UUID.randomUUID();
+        db.run("""
+                INSERT INTO usuario (id, login, nombre, password_hash, rol, activo, debe_cambiar_clave)
+                VALUES (:id, :login, :nombre, :hash, :rol, TRUE, TRUE)
+                """, Db.p("id", id, "login", login, "nombre", nombre, "hash", claves.cifrar(d.clave()),
+                "rol", d.rol().name()));
+        asignarAulas(id, d.rol(), d.aulaIds());
+        bitacora.registrar("CREAR", "usuario", id, "Creó el usuario " + login + " con rol " + d.rol(),
+                null, foto(id));
+        return id;
     }
 
     @Transactional
-    public Usuario vincularPersona(UUID usuarioId, UUID personaId, UUID actorId) {
-        administradorActivo(actorId);
-        Usuario user = users.findById(usuarioId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario inexistente"));
-        var persona = personas.findById(personaId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Persona inexistente"));
-        if (user.getPersona() != null || users.existsByPersonaId(personaId)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Cuenta o persona ya vinculada");
+    public void editar(UUID id, Datos d) {
+        Map<String, Object> before = foto(id);
+        Rol rol = d.rol() == null ? Rol.valueOf((String) before.get("rol")) : d.rol();
+        boolean activo = d.activo() == null ? (Boolean) before.get("activo") : d.activo();
+        UsuarioActual me = Actual.usuario();
+        if (me.id().equals(id) && (!activo || rol != me.rol()))
+            throw ApiException.bad("No puedes desactivar tu propia cuenta ni cambiar tu rol");
+        boolean pierdeSuper = "SUPERADMIN".equals(before.get("rol")) && (rol != Rol.SUPERADMIN || !activo);
+        if (pierdeSuper && db.count("SELECT count(*) FROM usuario WHERE rol = 'SUPERADMIN' AND activo AND id <> :id",
+                Db.p("id", id)) == 0)
+            throw ApiException.bad("Debe quedar al menos un superadministrador activo");
+        db.run("UPDATE usuario SET nombre = :nombre, rol = :rol, activo = :activo WHERE id = :id",
+                Db.p("nombre", nombre(d.nombre()), "rol", rol.name(), "activo", activo, "id", id));
+        asignarAulas(id, rol, d.aulaIds());
+        if (!activo || !rol.name().equals(before.get("rol"))) cerrarSesiones(id);
+        bitacora.registrar("EDITAR", "usuario", id, "Editó el usuario " + before.get("login"), before, foto(id));
+    }
+
+    @Transactional
+    public void restablecerClave(UUID id, String clave) {
+        Map<String, Object> user = foto(id);
+        if (Actual.usuario().id().equals(id)) throw ApiException.bad("Tu propia contraseña se cambia desde «Mi contraseña»");
+        db.run("UPDATE usuario SET password_hash = :hash, debe_cambiar_clave = TRUE WHERE id = :id",
+                Db.p("hash", claves.cifrar(clave), "id", id));
+        cerrarSesiones(id);
+        bitacora.registrar("CAMBIO_CLAVE", "usuario", id, "Restableció la contraseña de " + user.get("login"));
+    }
+
+    private void cerrarSesiones(UUID userId) {
+        db.run("UPDATE sesion_renovacion SET revocado_en = now() WHERE usuario_id = :id AND revocado_en IS NULL",
+                Db.p("id", userId));
+    }
+
+    private void asignarAulas(UUID userId, Rol rol, List<UUID> aulaIds) {
+        db.run("DELETE FROM usuario_aula WHERE usuario_id = :id", Db.p("id", userId));
+        if (rol != Rol.AUXILIAR || aulaIds == null) return;
+        for (UUID aulaId : new LinkedHashSet<>(aulaIds)) {
+            db.require("SELECT id FROM aula WHERE id = :id", Db.p("id", aulaId), "Aula no encontrada");
+            db.run("INSERT INTO usuario_aula (usuario_id, aula_id) VALUES (:u, :a)", Db.p("u", userId, "a", aulaId));
         }
-        if ("ESTUDIANTE".equals(user.getRol()) && !estudiantes.existsByPersonaId(personaId)
-                || "APODERADO".equals(user.getRol()) && !apoderados.existsByPersonaId(personaId)
-                || !"ESTUDIANTE".equals(user.getRol()) && !"APODERADO".equals(user.getRol())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tipo de persona incompatible con la cuenta");
-        }
-        user.vincularPersona(persona);
+    }
+
+    private Map<String, Object> foto(UUID id) {
+        Map<String, Object> user = db.require("SELECT login, nombre, rol, activo FROM usuario WHERE id = :id",
+                Db.p("id", id), "Usuario no encontrado");
+        user.put("aulas", db.list("""
+                SELECT a.nombre FROM usuario_aula ua JOIN aula a ON a.id = ua.aula_id
+                 WHERE ua.usuario_id = :id ORDER BY a.nombre
+                """, Db.p("id", id)).stream().map(r -> r.get("nombre")).toList());
         return user;
     }
 
-    @Transactional
-    public UsuarioSede asignar(UUID usuarioId, UUID sedeId, UUID actorId) {
-        Usuario actor = administradorActivo(actorId);
-        Usuario user = users.findById(usuarioId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario inexistente"));
-        if (!ROLES_CON_SEDE.contains(user.getRol())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Este rol no usa asignaciones directas de sede");
-        }
-        var sede = sedes.findById(sedeId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Sede inexistente"));
-        if (!user.isActivo() || !sede.isActivo()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Usuario o sede inactivos");
-        }
-        if (assignments.existsByUsuarioIdAndSedeIdAndRevocadoEnIsNull(usuarioId, sedeId)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "La asignacion ya existe");
-        }
-        return assignments.save(new UsuarioSede(user, sede, actor));
-    }
-
-    @Transactional
-    public void revocar(UUID usuarioId, UUID sedeId, UUID actorId) {
-        Usuario actor = administradorActivo(actorId);
-        UsuarioSede assignment = assignments.findByUsuarioIdAndSedeIdAndRevocadoEnIsNull(usuarioId, sedeId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Asignacion inexistente"));
-        assignment.revocar(actor);
-    }
-
-    @Transactional(readOnly = true)
-    public List<UsuarioSede> historial(UUID usuarioId) {
-        if (!users.existsById(usuarioId)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario inexistente");
-        }
-        return assignments.findByUsuarioIdOrderByAsignadoEnDesc(usuarioId);
-    }
-
-    private Usuario administradorActivo(UUID actorId) {
-        return users.findById(actorId)
-                .filter(u -> u.isActivo() && "ADMIN".equals(u.getRol()))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
+    private static String nombre(String value) {
+        String nombre = Texto.limpio(value);
+        if (nombre == null || nombre.length() > 160) throw ApiException.bad("Escribe el nombre de la persona");
+        return nombre;
     }
 }
