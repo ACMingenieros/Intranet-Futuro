@@ -13,7 +13,7 @@ interface PanelState {
 }
 interface MarkResult {
   resultado: 'ASISTIO' | 'TARDANZA' | 'YA_MARCADO' | 'NO_ENCONTRADO' | 'OTRA_AULA' | 'NO_ACTIVO' | 'ERROR';
-  nombre: string | null; estado: string | null; fecha: string; hora: string; aula: string | null; mensaje?: string;
+  nombre: string | null; estado: string | null; fecha: string; hora: string; aula: string | null; alumnoId?: string | null; mensaje?: string;
 }
 export const RESULT_MS = 4000;
 const DNI_LENGTH = 8;
@@ -66,6 +66,7 @@ const DNI_LENGTH = 8;
               <h2 id="mark-title">{{ heading(mark) }}</h2>
             </div>
             <div class="mark-content">
+              @if (fotoUrl(); as src) { <img class="mark-photo" [src]="src" alt="Foto del alumno" /> }
               @if (mark.nombre) {
                 @if (mark.resultado === 'ASISTIO' || mark.resultado === 'TARDANZA') { <p class="mark-welcome">¡Bienvenido(a)!</p> }
                 <strong class="mark-name">{{ mark.nombre }}</strong>
@@ -104,6 +105,7 @@ export class PanelPage implements OnDestroy {
   readonly dniError = signal('');
   readonly busy = signal(false);
   readonly result = signal<MarkResult | null>(null);
+  readonly fotoUrl = signal<string | null>(null);
   readonly state = signal<PanelState | null>(null);
   readonly problem = signal('');
   readonly exiting = signal(false);
@@ -134,7 +136,7 @@ export class PanelPage implements OnDestroy {
   });
 
   constructor() { void this.load(); }
-  ngOnDestroy(): void { clearInterval(this.clockTimer); clearInterval(this.refreshTimer); clearTimeout(this.resultTimer); }
+  ngOnDestroy(): void { clearInterval(this.clockTimer); clearInterval(this.refreshTimer); clearTimeout(this.resultTimer); this.setFoto(null); }
 
   async load(): Promise<void> {
     try {
@@ -154,7 +156,7 @@ export class PanelPage implements OnDestroy {
   }
   erase(): void { this.dniError.set(''); this.dni.update(v => v.slice(0, -1)); }
   clear(): void { this.dniError.set(''); this.dni.set(''); }
-  dismiss(): void { clearTimeout(this.resultTimer); this.result.set(null); }
+  dismiss(): void { clearTimeout(this.resultTimer); this.result.set(null); this.setFoto(null); }
 
   @HostListener('window:keydown', ['$event'])
   onKey(event: KeyboardEvent): void {
@@ -191,7 +193,19 @@ export class PanelPage implements OnDestroy {
   private show(result: MarkResult): void {
     clearTimeout(this.resultTimer);
     this.result.set(result);
-    this.resultTimer = setTimeout(() => this.result.set(null), RESULT_MS);
+    this.setFoto(null);
+    if (result.alumnoId && ['ASISTIO', 'TARDANZA', 'YA_MARCADO', 'NO_ACTIVO'].includes(result.resultado)) {
+      void this.api.imageUrl('/panel/foto/' + result.alumnoId).then(url => {
+        if (this.result() === result) this.setFoto(url);
+        else if (url) URL.revokeObjectURL(url);
+      });
+    }
+    this.resultTimer = setTimeout(() => this.dismiss(), RESULT_MS);
+  }
+  private setFoto(url: string | null): void {
+    const previous = this.fotoUrl();
+    if (previous) URL.revokeObjectURL(previous);
+    this.fotoUrl.set(url);
   }
 
   kind(m: MarkResult): string {

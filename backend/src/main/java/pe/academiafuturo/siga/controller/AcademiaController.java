@@ -4,11 +4,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import pe.academiafuturo.siga.service.AlumnoService;
 import pe.academiafuturo.siga.service.ApoderadoService;
 import pe.academiafuturo.siga.service.AulaService;
+import pe.academiafuturo.siga.service.FotoService;
 
 /** Aulas, ciclos, alumnos y apoderados. */
 @RestController
@@ -17,8 +21,10 @@ public class AcademiaController {
     private final AulaService aulas;
     private final AlumnoService alumnos;
     private final ApoderadoService apoderados;
+    private final FotoService fotos;
 
-    public AcademiaController(AulaService aulas, AlumnoService alumnos, ApoderadoService apoderados) {
+    public AcademiaController(AulaService aulas, AlumnoService alumnos, ApoderadoService apoderados, FotoService fotos) {
+        this.fotos = fotos;
         this.aulas = aulas;
         this.alumnos = alumnos;
         this.apoderados = apoderados;
@@ -90,6 +96,20 @@ public class AcademiaController {
     @PreAuthorize("hasAuthority('ALUMNOS_VER')")
     public Map<String, Object> ficha(@PathVariable UUID alumnoId) {
         return alumnos.ficha(alumnoId);
+    }
+
+    @GetMapping("/alumnos/{alumnoId}/foto")
+    @PreAuthorize("hasAuthority('ALUMNOS_VER')")
+    public ResponseEntity<byte[]> foto(@PathVariable UUID alumnoId) {
+        return fotos.leerAutorizado(alumnoId).map(FotoService::respuesta)
+                .orElseThrow(() -> pe.academiafuturo.siga.common.ApiException.notFound("El alumno no tiene foto"));
+    }
+
+    @PostMapping(value = "/alumnos/{alumnoId}/foto", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAuthority('ALUMNOS_GESTIONAR')")
+    public void subirFoto(@PathVariable UUID alumnoId, @RequestParam("foto") MultipartFile foto) {
+        fotos.guardar(alumnoId, foto);
     }
 
     @PostMapping("/alumnos")

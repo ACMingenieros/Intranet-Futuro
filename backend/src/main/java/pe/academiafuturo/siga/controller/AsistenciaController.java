@@ -5,9 +5,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import pe.academiafuturo.siga.common.ApiException;
 import pe.academiafuturo.siga.service.AsistenciaService;
+import pe.academiafuturo.siga.service.FotoService;
 import pe.academiafuturo.siga.service.PanelService;
 
 @RestController
@@ -50,6 +54,13 @@ public class AsistenciaController {
     @PreAuthorize("hasAuthority('PANEL_ACTIVO')")
     public PanelService.Marcado marcar(@RequestBody Marcar body) {
         return panel.marcar(body.dni());
+    }
+
+    @GetMapping(value = "/panel/foto/{alumnoId}", produces = MediaType.IMAGE_JPEG_VALUE)
+    @PreAuthorize("hasAuthority('PANEL_ACTIVO')")
+    public ResponseEntity<byte[]> fotoPanel(@PathVariable UUID alumnoId) {
+        return panel.foto(alumnoId).map(FotoService::respuesta)
+                .orElseThrow(() -> ApiException.notFound("El alumno no tiene foto"));
     }
 
     @PostMapping("/panel/salir")

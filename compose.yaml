@@ -30,6 +30,9 @@ services:
       APP_ZONE: ${APP_ZONE:-America/Lima}
       TZ: ${APP_ZONE:-America/Lima}
       REFRESH_COOKIE_SECURE: ${REFRESH_COOKIE_SECURE:-false}
+      SIGA_FOTOS_DIR: /datos/fotos
+    volumes:
+      - siga_fotos:/datos/fotos
     ports:
       # 127.0.0.1 = solo esta computadora. 0.0.0.0 = también tablets y PCs de la red local.
       - "${APP_BIND:-127.0.0.1}:${APP_PORT:-8080}:8080"
@@ -55,4 +58,5 @@ services:
 
 volumes:
   siga_datos:
+  siga_fotos:
   pgadmin_data:

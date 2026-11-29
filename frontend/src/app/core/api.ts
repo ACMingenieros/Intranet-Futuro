@@ -41,6 +41,21 @@ export class Api {
   delete(path: string): Promise<void> {
     return firstValueFrom(this.http.delete<void>('/api' + path));
   }
+  /** Sube un archivo como campo multipart. */
+  async upload(path: string, field: string, file: File): Promise<void> {
+    const form = new FormData();
+    form.append(field, file);
+    await firstValueFrom(this.http.post<void>('/api' + path, form));
+  }
+  /** Imagen protegida por sesión: se pide con el token y se muestra con una URL local. Null si no hay imagen. */
+  async imageUrl(path: string): Promise<string | null> {
+    try {
+      const blob = await firstValueFrom(this.http.get('/api' + path, { responseType: 'blob' }));
+      return URL.createObjectURL(blob);
+    } catch {
+      return null;
+    }
+  }
   /** Convierte un Excel o CSV en filas. */
   async readTable(file: File): Promise<string[][]> {
     const form = new FormData();

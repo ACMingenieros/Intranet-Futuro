@@ -19,8 +19,10 @@ public class PanelService {
     private final Claves claves;
     private final Intentos intentos;
     private final Auditoria bitacora;
+    private final FotoService fotos;
 
-    public PanelService(Db db, Reloj reloj, Claves claves, Intentos intentos, Auditoria bitacora) {
+    public PanelService(Db db, Reloj reloj, Claves claves, Intentos intentos, Auditoria bitacora, FotoService fotos) {
+        this.fotos = fotos;
         this.db = db;
         this.reloj = reloj;
         this.claves = claves;
@@ -29,7 +31,7 @@ public class PanelService {
     }
 
     /** resultado: ASISTIO, TARDANZA, YA_MARCADO, NO_ENCONTRADO, OTRA_AULA, NO_ACTIVO. */
-    public record Marcado(String resultado, String nombre, String estado, String fecha, String hora, String aula) {
+    public record Marcado(String resultado, UUID alumnoId, String nombre, String estado, String fecha, String hora, String aula) {
     }
 
     @Transactional
@@ -89,14 +91,14 @@ public class PanelService {
                        a.hora_entrada AS entrada, a.tolerancia_min AS tolerancia
                   FROM alumno s JOIN aula a ON a.id = s.aula_id WHERE s.dni = :dni
                 """, Db.p("dni", dni));
-        if (found.isEmpty()) return new Marcado("NO_ENCONTRADO", null, null, fecha, hora, null);
+        if (found.isEmpty()) return new Marcado("NO_ENCONTRADO", null, null, null, fecha, hora, null);
         Map<String, Object> s = found.get();
         // No se revela el nombre de alumnos que no pertenecen a las aulas abiertas.
-        if (!abiertas().contains((UUID) s.get("aulaId"))) return new Marcado("OTRA_AULA", null, null, fecha, hora, null);
+        if (!abiertas().contains((UUID) s.get("aulaId"))) return new Marcado("OTRA_AULA", null, null, null, fecha, hora, null);
         String nombre = (Texto.primerNombre((String) s.get("nombres")) + " "
                 + Texto.primerApellido((String) s.get("apellidos"))).trim();
         String aula = (String) s.get("aula");
-        if (!"ACTIVA".equals(s.get("estado"))) return new Marcado("NO_ACTIVO", nombre, null, fecha, hora, aula);
+        if (!"ACTIVA".equals(s.get("estado"))) return new Marcado("NO_ACTIVO", (UUID) s.get("id"), nombre, null, fecha, hora, aula);
         LocalTime limit = LocalTime.parse((String) s.get("entrada")).plusMinutes(((Number) s.get("tolerancia")).longValue());
         // Si la suma pasa de medianoche, no hay tardanza posible ese día.
         boolean late = !limit.isBefore(LocalTime.parse((String) s.get("entrada"))) && now.isAfter(limit);
@@ -111,11 +113,18 @@ public class PanelService {
         if (inserted == 0) {
             var previous = db.require("SELECT estado, hora FROM marca WHERE alumno_id = :alumno AND fecha = :fecha", p,
                     "Marca no encontrada");
-            return new Marcado("YA_MARCADO", nombre, (String) previous.get("estado"), fecha, (String) previous.get("hora"), aula);
+            return new Marcado("YA_MARCADO", (UUID) s.get("id"), nombre, (String) previous.get("estado"), fecha, (String) previous.get("hora"), aula);
         }
         bitacora.registrar("MARCAR", "asistencia", s.get("id"),
                 s.get("apellidos") + ", " + s.get("nombres") + " marcó " + estado + " a las " + hora + " (" + aula + ")");
-        return new Marcado(estado, nombre, estado, fecha, hora, aula);
+        return new Marcado(estado, (UUID) s.get("id"), nombre, estado, fecha, hora, aula);
+    }
+
+    /** Foto de un alumno, solo si su aula está abierta en este panel. */
+    public java.util.Optional<byte[]> foto(UUID alumnoId) {
+        var fila = db.require("SELECT aula_id AS \"aulaId\" FROM alumno WHERE id = :id", Db.p("id", alumnoId), "Alumno no encontrado");
+        if (!abiertas().contains((UUID) fila.get("aulaId"))) throw ApiException.forbidden("Ese alumno no es de un aula abierta en el panel");
+        return fotos.leer(alumnoId);
     }
 
     /** Aulas del panel que siguen asignadas al auxiliar. */

@@ -13,6 +13,12 @@ Este documento manda sobre las entregas anteriores de `docs/`, que describen la 
 
 La definición exacta está en `backend/src/main/java/pe/academiafuturo/siga/security/Rol.java`.
 
+## Fotos
+
+- Foto del alumno: JPG o PNG de hasta 2 MB. Se guarda en la carpeta `/datos/fotos` del servidor (volumen `siga_fotos`), reducida a 480 px y sin metadatos.
+- Se muestra en el panel de marcado solo si el alumno es de un aula abierta, para verificar la identidad.
+- `respaldar.bat` copia también las fotos. Un respaldo de la base sin las fotos no restaura el sistema completo.
+
 ## Asistencia
 
 - Solo un auxiliar abre el panel. Mientras está abierto, esa sesión no puede hacer nada más; se cierra con su contraseña.

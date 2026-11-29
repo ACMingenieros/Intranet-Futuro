@@ -400,3 +400,7 @@ table.compact th, table.compact td { padding-inline: .55rem; }
 table.compact td { white-space: normal; }
 table.compact td:nth-child(n+3):not(.row-actions) { white-space: nowrap; }
 table.compact td.row-actions { min-width: 12.5rem; }
+
+.mark-photo { display: block; width: 120px; height: 150px; object-fit: cover; border-radius: 8px; margin: 0 auto 12px; }
+.student-photo { width: 96px; height: 120px; object-fit: cover; border-radius: 6px; }
+.photo-row { align-items: center; }

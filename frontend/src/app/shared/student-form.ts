@@ -36,6 +36,13 @@ import { Modal } from './modal';
           </div>
           <p class="hint">Monto 0 = no paga (beca). Los cambios no alteran las cuotas ya generadas; esas se editan en Pagos.</p>
         </fieldset>
+        <fieldset><legend>Foto del estudiante</legend>
+          <div class="form-row photo-row">
+            @if (preview(); as src) { <img class="student-photo" [src]="src" alt="Foto del estudiante" /> } @else { <p class="hint">Sin foto.</p> }
+            <label class="field">JPG o PNG, máximo 2 MB<input type="file" accept="image/jpeg,image/png" (change)="pick($event)" /></label>
+          </div>
+          <p class="hint">Sirve para verificar la identidad al marcar. Se reduce a 480 px y se guarda en el servidor.</p>
+        </fieldset>
         @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
         <div class="form-actions"><button type="button" class="btn" (click)="closed.emit()">Cancelar</button><button type="submit" class="btn btn-primary" [disabled]="busy()">Guardar</button></div>
       </form>
@@ -50,6 +57,8 @@ export class StudentForm implements OnInit {
   readonly closed = output<void>();
   readonly saved = output<string>();
   readonly rooms = signal<Room[]>([]);
+  readonly preview = signal<string | null>(null);
+  private foto: File | null = null;
   readonly error = signal('');
   readonly busy = signal(false);
   readonly conditions = CONDITIONS;
@@ -66,7 +75,20 @@ export class StudentForm implements OnInit {
       aulaId: s.aulaId, telefono: s.telefono ?? '', estado: s.estado, fechaAlta: s.fechaAlta,
       mensualidad: s.mensualidad ?? null, diaPago: s.diaPago ?? null, cobroDesde: s.cobroDesde ?? '',
     };
+    if (s) void this.api.imageUrl(`/alumnos/${s.id}/foto`).then(url => this.setPreview(url));
     try { this.rooms.set(await this.api.get<Room[]>('/aulas')); } catch (e) { this.error.set(errorText(e)); }
+  }
+
+  pick(event: Event): void {
+    const file = (event.target as HTMLInputElement).files?.[0] ?? null;
+    this.foto = file;
+    this.setPreview(file ? URL.createObjectURL(file) : null);
+  }
+
+  private setPreview(url: string | null): void {
+    const previous = this.preview();
+    if (previous) URL.revokeObjectURL(previous);
+    this.preview.set(url);
   }
 
   async save(): Promise<void> {
@@ -79,7 +101,11 @@ export class StudentForm implements OnInit {
       let id = s?.id ?? '';
       if (s) await this.api.put('/alumnos/' + s.id, body);
       else id = (await this.api.post<{ id: string }>('/alumnos', body)).id;
-      this.ui.notify('Estudiante guardado');
+      let fotoError = '';
+      if (this.foto) {
+        try { await this.api.upload(`/alumnos/${id}/foto`, 'foto', this.foto); } catch (e) { fotoError = errorText(e); }
+      }
+      this.ui.notify(fotoError ? `Estudiante guardado, pero la foto no se subió: ${fotoError}` : 'Estudiante guardado');
       this.ui.paymentsChanged.update(n => n + 1);
       this.saved.emit(id);
     } catch (e) {
