@@ -18,7 +18,7 @@ services:
       retries: 20
 
   app:
-    build: .
+    build: ./backend
     restart: unless-stopped
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-siga}
@@ -33,12 +33,21 @@ services:
       SIGA_FOTOS_DIR: /datos/fotos
     volumes:
       - siga_fotos:/datos/fotos
-    ports:
-      # 127.0.0.1 = solo esta computadora. 0.0.0.0 = también tablets y PCs de la red local.
-      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-8080}:8080"
+    # Sin "ports": el backend solo es alcanzable desde la red interna, a través del frontend.
+    expose:
+      - "8080"
     depends_on:
       postgres:
         condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      # 127.0.0.1 = solo esta computadora. 0.0.0.0 = también tablets y PCs de la red local.
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-8080}:80"
+    depends_on:
+      - app
 
   pgadmin:
     image: dpage/pgadmin4:9.19
