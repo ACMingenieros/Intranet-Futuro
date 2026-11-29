@@ -363,14 +363,14 @@ table.sheet tr.unsaved td { background: #fff8e5; }
 .kiosk-body { min-height: 0; }
 .kiosk-pad { min-height: 0; }
 .kiosk-body { grid-template-columns: minmax(0, 1fr); place-items: center; padding: 1rem; }
-.kiosk-pad { align-items: center; justify-content: center; width: 100%; gap: .75rem; padding: .5rem; }
-.roster-counts { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; }
-.kiosk-card { display: grid; gap: .5rem; width: min(100%, 20rem); padding: 1rem; background: #fff; border: 1px solid #e8e8e2; border-radius: .75rem; box-shadow: 0 2px 10px #0000000d; }
-.kiosk-card .kiosk-label { font-size: .95rem; }
-.kiosk-card .kiosk-display { font-size: 1.6rem; padding: .35rem; letter-spacing: .12em; }
-.kiosk-card .keypad { flex: none; grid-auto-rows: 2.9rem; gap: .4rem; }
-.kiosk .kiosk-card .key { font-size: 1.25rem; }
-.kiosk .kiosk-card .key-secondary { font-size: .95rem; }
+.kiosk-pad { align-items: center; justify-content: center; width: 100%; gap: 1.5rem; padding: 1rem; }
+.roster-counts { display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem; }
+.kiosk-card { display: grid; gap: 1rem; width: min(100%, 40rem); padding: 2rem; background: #fff; border: 1px solid #e8e8e2; border-radius: 1.5rem; box-shadow: 0 4px 20px #0000000d; }
+.kiosk-card .kiosk-label { font-size: 1.9rem; }
+.kiosk-card .kiosk-display { font-size: 3.2rem; padding: .7rem; letter-spacing: .12em; border-width: 3px; border-radius: 1rem; }
+.kiosk-card .keypad { flex: none; grid-auto-rows: 5.8rem; gap: .8rem; }
+.kiosk .kiosk-card .key { font-size: 2.5rem; border-radius: 1.2rem; }
+.kiosk .kiosk-card .key-secondary { font-size: 1.9rem; }
 .mark-welcome { margin: 0; font-size: 1.15rem; }
 .mark-overlay { z-index: 30; }
 .mark-name { font-size: 1.9rem; line-height: 1.2; }
@@ -404,3 +404,8 @@ table.compact td.row-actions { min-width: 12.5rem; }
 
 .student-photo { width: 96px; height: 120px; object-fit: cover; border-radius: 6px; }
 .photo-row { align-items: center; }
+
+.kiosk-header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+.kiosk-header .kiosk-exit { justify-self: end; }
+.kiosk-header .kiosk-brand { justify-self: start; }
+.roster-counts .tag { font-size: 1.1rem; padding: .45rem .9rem; }
