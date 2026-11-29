@@ -30,32 +30,22 @@ const DNI_LENGTH = 8;
       </header>
       @if (problem()) { <p class="kiosk-problem" role="alert">{{ problem() }}</p> }
       <div class="kiosk-body">
-        <section class="kiosk-pad" aria-label="Teclado numérico">
-          <p class="kiosk-label">Escribe tu número de DNI y presiona Enter</p>
-          <output class="kiosk-display" [class.empty]="!dni()">{{ dni() || '········' }}</output>
-          <p class="kiosk-error" role="alert">{{ dniError() }}</p>
-          <div class="keypad">
-            @for (digit of keypad; track digit) { <button type="button" class="key" (click)="press(digit)">{{ digit }}</button> }
-            <button type="button" class="key key-secondary" (click)="erase()">Borrar</button>
-            <button type="button" class="key" (click)="press('0')">0</button>
-            <button type="button" class="key key-secondary" (click)="clear()">Limpiar</button>
-            <button type="button" class="key key-enter" [disabled]="busy()" (click)="submit()">{{ busy() ? 'Guardando…' : 'Enter' }}</button>
-          </div>
-        </section>
-        <section class="kiosk-roster" aria-label="Alumnos del aula">
-          <div class="roster-counts">
+        <section class="kiosk-pad" aria-label="Marcado de asistencia">
+          <div class="roster-counts" aria-label="Resumen del aula">
             <span class="tag green">Asistidos {{ counts().on }}</span><span class="tag amber">Tardanzas {{ counts().late }}</span><span class="tag">Faltan marcar {{ counts().pending }}</span>
           </div>
-          <ul>
-            @for (s of roster(); track s.id) {
-              <li [class.done]="s.estado">
-                <span><b>{{ s.apellidos }}, {{ s.nombres }}</b>@if (manyRooms()) { <small>{{ s.aula }}</small> }</span>
-                @if (s.estado === 'ASISTIO') { <span class="tag green">Asistido {{ s.hora }}</span> }
-                @else if (s.estado === 'TARDANZA') { <span class="tag amber">Tardanza {{ s.hora }}</span> }
-                @else { <span class="tag">Sin marcar</span> }
-              </li>
-            } @empty { <li class="empty">No hay alumnos activos en estas aulas.</li> }
-          </ul>
+          <div class="kiosk-card">
+            <p class="kiosk-label">Ingresa tu DNI y presiona Enter</p>
+            <output class="kiosk-display" [class.empty]="!dni()">{{ dni() || '········' }}</output>
+            <p class="kiosk-error" role="alert">{{ dniError() }}</p>
+            <div class="keypad">
+              @for (digit of keypad; track digit) { <button type="button" class="key" (click)="press(digit)">{{ digit }}</button> }
+              <button type="button" class="key key-secondary" (click)="erase()">Borrar</button>
+              <button type="button" class="key" (click)="press('0')">0</button>
+              <button type="button" class="key key-secondary" (click)="clear()">Limpiar</button>
+              <button type="button" class="key key-enter" [disabled]="busy()" (click)="submit()">{{ busy() ? 'Guardando…' : 'Enter' }}</button>
+            </div>
+          </div>
         </section>
       </div>
       @if (result(); as mark) {
@@ -66,11 +56,7 @@ const DNI_LENGTH = 8;
               <h2 id="mark-title">{{ heading(mark) }}</h2>
             </div>
             <div class="mark-content">
-              @if (fotoUrl(); as src) { <img class="mark-photo" [src]="src" alt="Foto del alumno" /> }
-              @if (mark.nombre) {
-                @if (mark.resultado === 'ASISTIO' || mark.resultado === 'TARDANZA') { <p class="mark-welcome">¡Bienvenido(a)!</p> }
-                <strong class="mark-name">{{ mark.nombre }}</strong>
-              }
+              @if (mark.resultado === 'ASISTIO' || mark.resultado === 'TARDANZA') { <p class="mark-welcome">¡Bienvenido(a)!</p> }
               <p>{{ detail(mark) }}</p>
               @if (mark.hora) {
                 <div class="mark-when"><span>{{ mark.resultado === 'YA_MARCADO' ? 'Hora de tu marca' : 'Hora' }}</span><strong>{{ mark.hora }}</strong><small>{{ date(mark.fecha) }}</small></div>
@@ -105,7 +91,6 @@ export class PanelPage implements OnDestroy {
   readonly dniError = signal('');
   readonly busy = signal(false);
   readonly result = signal<MarkResult | null>(null);
-  readonly fotoUrl = signal<string | null>(null);
   readonly state = signal<PanelState | null>(null);
   readonly problem = signal('');
   readonly exiting = signal(false);
@@ -121,11 +106,8 @@ export class PanelPage implements OnDestroy {
   readonly clock = computed(() => new Intl.DateTimeFormat('es-PE',
     { timeZone: ZONE, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(this.now() + this.offset()));
   readonly day = computed(() => this.state() ? fechaLarga(this.state()!.fecha) : '');
-  readonly manyRooms = computed(() => (this.state()?.aulas.length ?? 0) > 1);
   readonly roomsText = computed(() => this.state()?.aulas
     .map(r => `${r.nombre} (puntual hasta ${addMinutes(r.horaEntrada, r.toleranciaMin)})`).join(' · ') ?? '');
-  /** Primero los que faltan marcar. */
-  readonly roster = computed(() => [...(this.state()?.alumnos ?? [])].sort((a, b) => Number(!!a.estado) - Number(!!b.estado)));
   readonly counts = computed(() => {
     const all = this.state()?.alumnos ?? [];
     return {
@@ -136,7 +118,7 @@ export class PanelPage implements OnDestroy {
   });
 
   constructor() { void this.load(); }
-  ngOnDestroy(): void { clearInterval(this.clockTimer); clearInterval(this.refreshTimer); clearTimeout(this.resultTimer); this.setFoto(null); }
+  ngOnDestroy(): void { clearInterval(this.clockTimer); clearInterval(this.refreshTimer); clearTimeout(this.resultTimer); }
 
   async load(): Promise<void> {
     try {
@@ -156,7 +138,7 @@ export class PanelPage implements OnDestroy {
   }
   erase(): void { this.dniError.set(''); this.dni.update(v => v.slice(0, -1)); }
   clear(): void { this.dniError.set(''); this.dni.set(''); }
-  dismiss(): void { clearTimeout(this.resultTimer); this.result.set(null); this.setFoto(null); }
+  dismiss(): void { clearTimeout(this.resultTimer); this.result.set(null); }
 
   @HostListener('window:keydown', ['$event'])
   onKey(event: KeyboardEvent): void {
@@ -193,19 +175,7 @@ export class PanelPage implements OnDestroy {
   private show(result: MarkResult): void {
     clearTimeout(this.resultTimer);
     this.result.set(result);
-    this.setFoto(null);
-    if (result.alumnoId && ['ASISTIO', 'TARDANZA', 'YA_MARCADO', 'NO_ACTIVO'].includes(result.resultado)) {
-      void this.api.imageUrl('/panel/foto/' + result.alumnoId).then(url => {
-        if (this.result() === result) this.setFoto(url);
-        else if (url) URL.revokeObjectURL(url);
-      });
-    }
     this.resultTimer = setTimeout(() => this.dismiss(), RESULT_MS);
-  }
-  private setFoto(url: string | null): void {
-    const previous = this.fotoUrl();
-    if (previous) URL.revokeObjectURL(previous);
-    this.fotoUrl.set(url);
   }
 
   kind(m: MarkResult): string {

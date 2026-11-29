@@ -362,13 +362,15 @@ table.sheet tr.unsaved td { background: #fff8e5; }
 .kiosk-problem { margin: 0; padding: .6rem 1rem; color: #fff; background: #a11f12; font-weight: 600; text-align: center; }
 .kiosk-body { min-height: 0; }
 .kiosk-pad { min-height: 0; }
-.kiosk-roster { display: flex; flex-direction: column; min-height: 0; background: #fff; border-left: 1px solid #e8e8e2; }
-.roster-counts { display: flex; flex-wrap: wrap; gap: .5rem; padding: .75rem 1rem; border-bottom: 1px solid #e8e8e2; }
-.roster-counts .tag { font-size: .85rem; }
-.kiosk-roster ul { flex: 1; overflow: auto; margin: 0; padding: 0; list-style: none; }
-.kiosk-roster li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .6rem 1rem; border-bottom: 1px solid #eef0eb; font-size: .95rem; }
-.kiosk-roster li small { display: block; color: var(--muted); font-size: .75rem; }
-.kiosk-roster li.done { background: #fafaf7; color: #5d645f; }
+.kiosk-body { grid-template-columns: minmax(0, 1fr); place-items: center; padding: 1rem; }
+.kiosk-pad { align-items: center; justify-content: center; width: 100%; gap: .75rem; padding: .5rem; }
+.roster-counts { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; }
+.kiosk-card { display: grid; gap: .5rem; width: min(100%, 20rem); padding: 1rem; background: #fff; border: 1px solid #e8e8e2; border-radius: .75rem; box-shadow: 0 2px 10px #0000000d; }
+.kiosk-card .kiosk-label { font-size: .95rem; }
+.kiosk-card .kiosk-display { font-size: 1.6rem; padding: .35rem; letter-spacing: .12em; }
+.kiosk-card .keypad { flex: none; grid-auto-rows: 2.9rem; gap: .4rem; }
+.kiosk .kiosk-card .key { font-size: 1.25rem; }
+.kiosk .kiosk-card .key-secondary { font-size: .95rem; }
 .mark-welcome { margin: 0; font-size: 1.15rem; }
 .mark-overlay { z-index: 30; }
 .mark-name { font-size: 1.9rem; line-height: 1.2; }
@@ -386,7 +388,6 @@ table.sheet tr.unsaved td { background: #fff8e5; }
   .kiosk-brand p { display: none; }
   .kiosk-body { grid-template-columns: minmax(0, 1fr); }
   .kiosk-pad { min-height: 70dvh; }
-  .kiosk-roster { border-left: 0; border-top: 1px solid #e8e8e2; }
 }
 
 .login-form { margin-top: 1.5rem; }
@@ -401,6 +402,5 @@ table.compact td { white-space: normal; }
 table.compact td:nth-child(n+3):not(.row-actions) { white-space: nowrap; }
 table.compact td.row-actions { min-width: 12.5rem; }
 
-.mark-photo { display: block; width: 120px; height: 150px; object-fit: cover; border-radius: 8px; margin: 0 auto 12px; }
 .student-photo { width: 96px; height: 120px; object-fit: cover; border-radius: 6px; }
 .photo-row { align-items: center; }
