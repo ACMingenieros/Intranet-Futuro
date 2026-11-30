@@ -147,8 +147,7 @@ public class AlumnoService {
 
     /** Normaliza y valida; la usan el formulario y la importación. */
     Datos validar(Datos d) {
-        String dni = d.dni() == null ? "" : d.dni().trim();
-        if (!dni.matches("\\d{8}")) throw ApiException.bad("El DNI debe tener 8 dígitos");
+        String dni = Documento.validar(d.dni()).numero();
         String nombres = AulaService.texto(d.nombres(), 100, "Faltan los nombres");
         String apellidos = AulaService.texto(d.apellidos(), 100, "Faltan los apellidos");
         String carrera = Texto.limpio(d.carrera());

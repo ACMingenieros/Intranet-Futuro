@@ -151,8 +151,10 @@ public class ImportacionAlumnoService {
     }
 
     private static String dni(String value) {
-        String digits = value.replaceAll("\\s", "");
-        return digits.matches("\\d{6,7}") ? "0".repeat(8 - digits.length()) + digits : digits;
+        String limpio = value.replaceAll("\\s", "").toUpperCase(java.util.Locale.ROOT);
+        // Excel suele quitar el cero inicial de un DNI: solo se completa un número de 7 dígitos.
+        // Un pasaporte de 6 o 7 caracteres no se toca; si está mal, la validación lo marca.
+        return limpio.matches("\\d{7}") ? "0" + limpio : limpio;
     }
 
     private static LocalDate date(String value) {
