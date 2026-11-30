@@ -31,6 +31,7 @@ services:
       TZ: ${APP_ZONE:-America/Lima}
       REFRESH_COOKIE_SECURE: ${REFRESH_COOKIE_SECURE:-false}
       SIGA_FOTOS_DIR: /datos/fotos
+      SIGA_DEMO: ${SIGA_DEMO:-false}
     volumes:
       - siga_fotos:/datos/fotos
     # Sin "ports": el backend solo es alcanzable desde la red interna, a través del frontend.

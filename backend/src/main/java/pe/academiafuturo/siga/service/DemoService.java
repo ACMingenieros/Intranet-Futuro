@@ -5,6 +5,7 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.*;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pe.academiafuturo.siga.common.*;
@@ -21,6 +22,8 @@ public class DemoService {
     private final Reloj reloj;
     private final Auditoria bitacora;
     private final PagoService pagos;
+    @Value("${siga.demo.habilitado:false}")
+    private boolean habilitado;
 
     public DemoService(Db db, Reloj reloj, Auditoria bitacora, PagoService pagos) {
         this.db = db;
@@ -40,6 +43,7 @@ public class DemoService {
 
     @Transactional
     public void cargar() {
+        if (!habilitado) throw ApiException.forbidden("Los datos de prueba están desactivados en esta instalación");
         if (!(Boolean) estado().get("puedeCargar"))
             throw ApiException.conflict("Los datos de ejemplo solo se cargan en un sistema sin aulas ni alumnos");
         Random random = new Random(7);

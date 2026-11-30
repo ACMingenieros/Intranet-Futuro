@@ -110,7 +110,8 @@ public class PagoService {
         LocalDate today = reloj.hoy();
         var overdue = db.list(sql, Db.p("desde", LocalDate.of(2000, 1, 1), "hasta", today.minusDays(1)));
         var upcoming = db.list(sql, Db.p("desde", today, "hasta", today.plusDays(days)));
-        return Map.of("vencidos", overdue, "porVencer", upcoming, "diasAviso", days);
+        boolean configurada = ((Number) ajustes().get("mensualidad")).doubleValue() > 0;
+        return Map.of("vencidos", overdue, "porVencer", upcoming, "diasAviso", days, "configurada", configurada);
     }
 
     public List<Map<String, Object>> pagosDe(UUID cargoId) {
