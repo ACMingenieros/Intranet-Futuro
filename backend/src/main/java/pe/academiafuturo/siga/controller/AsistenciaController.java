@@ -25,7 +25,7 @@ public class AsistenciaController {
         this.panel = panel;
     }
 
-    public record Abrir(List<UUID> aulaIds) {
+    public record Abrir(List<UUID> aulaIds, String clave) {
     }
 
     public record Salir(String clave) {
@@ -41,7 +41,7 @@ public class AsistenciaController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasAuthority('PANEL')")
     public void abrir(@RequestBody Abrir body) {
-        panel.abrir(body.aulaIds());
+        panel.abrir(body.aulaIds(), body.clave());
     }
 
     @GetMapping("/panel/estado")

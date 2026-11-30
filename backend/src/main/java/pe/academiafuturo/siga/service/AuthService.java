@@ -47,7 +47,8 @@ public class AuthService {
     // Sin transacción: el registro de un intento fallido debe quedar guardado.
     public Tokens login(String login, String clave) {
         String name = login == null ? "" : login.trim().toLowerCase();
-        String key = "login|" + name + "|" + Auditoria.ip();
+        // El bloqueo va por usuario: detrás de nginx todas las conexiones llegan con la misma IP.
+        String key = "login|" + name;
         intentos.verificar(key);
         Map<String, Object> user = db.one(
                 "SELECT id, login, rol, activo, password_hash AS hash FROM usuario WHERE lower(login) = :login",
@@ -71,7 +72,7 @@ public class AuthService {
         return new Tokens(accessToken(userId, sesionId), refresh, ACCESS_SECONDS);
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = ApiException.class)
     public Tokens renovar(String token) {
         String digest = hash(token);
         Map<String, Object> session = db.one("""
@@ -86,7 +87,13 @@ public class AuthService {
         String access = accessToken((UUID) session.get("uid"), sesionId);
         if (!(Boolean) session.get("actual")) {
             // Dos pestañas renovando a la vez: la segunda llega con el token recién reemplazado.
-            if (!(Boolean) session.get("reciente")) throw sesionInvalida();
+            if (!(Boolean) session.get("reciente")) {
+                // Token ya reemplazado y reusado fuera de la ventana: se asume robo y se cierra la sesión.
+                db.run("UPDATE sesion_renovacion SET revocado_en = now() WHERE id = :id", Db.p("id", sesionId));
+                bitacora.registrarComo((UUID) session.get("uid"), "sistema", null, "SESION_REVOCADA", "sesion", sesionId,
+                        "Reuso de un token de renovación ya rotado: sesión cerrada");
+                throw sesionInvalida();
+            }
             return new Tokens(access, null, ACCESS_SECONDS);
         }
         String next = nuevoToken();

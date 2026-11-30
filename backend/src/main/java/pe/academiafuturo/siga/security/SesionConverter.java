@@ -31,7 +31,9 @@ public class SesionConverter implements Converter<Jwt, AbstractAuthenticationTok
     public AbstractAuthenticationToken convert(Jwt jwt) {
         UUID sesionId = uuid(jwt.getClaimAsString("sid"));
         Map<String, Object> row = db.one("""
-                SELECT u.id, u.login, u.nombre, u.rol, u.debe_cambiar_clave AS cambiar, s.panel_aulas AS panel
+                SELECT u.id, u.login, u.nombre, u.rol, u.debe_cambiar_clave AS cambiar,
+                       CASE WHEN s.panel_ultimo IS NULL OR s.panel_ultimo < now() - interval '15 minutes'
+                            THEN NULL ELSE s.panel_aulas END AS panel
                   FROM sesion_renovacion s JOIN usuario u ON u.id = s.usuario_id
                  WHERE s.id = :sid AND s.revocado_en IS NULL AND s.vence_en > now() AND u.activo
                 """, Db.p("sid", sesionId))
