@@ -16,7 +16,8 @@ interface MarkResult {
   nombre: string | null; estado: string | null; fecha: string; hora: string; aula: string | null; alumnoId?: string | null; mensaje?: string;
 }
 export const RESULT_MS = 4000;
-const DNI_LENGTH = 8;
+const DOC_MIN = 6;
+const DOC_MAX = 12;
 
 @Component({
   selector: 'app-panel',
@@ -35,7 +36,7 @@ const DNI_LENGTH = 8;
             <span class="tag green">Asistidos {{ counts().on }}</span><span class="tag amber">Tardanzas {{ counts().late }}</span><span class="tag">Faltan marcar {{ counts().pending }}</span>
           </div>
           <div class="kiosk-card">
-            <p class="kiosk-label">Ingresa tu DNI y presiona Enter</p>
+            <p class="kiosk-label">Ingresa tu documento (DNI, CE o pasaporte) y presiona Enter</p>
             <output class="kiosk-display" [class.empty]="!dni()">{{ dni() || '········' }}</output>
             <p class="kiosk-error" role="alert">{{ dniError() }}</p>
             <div class="keypad">
@@ -56,13 +57,24 @@ const DNI_LENGTH = 8;
               <h2 id="mark-title">{{ heading(mark) }}</h2>
             </div>
             <div class="mark-content">
-              @if (mark.resultado === 'ASISTIO' || mark.resultado === 'TARDANZA') { <p class="mark-welcome">¡Bienvenido(a)!</p> }
+              @if (mark.resultado === 'ASISTIO' || mark.resultado === 'TARDANZA') { <p class="mark-welcome">Hola, {{ mark.nombre }}. ¡Bienvenido(a)!</p> }
               <p>{{ detail(mark) }}</p>
               @if (mark.hora) {
                 <div class="mark-when"><span>{{ mark.resultado === 'YA_MARCADO' ? 'Hora de tu marca' : 'Hora' }}</span><strong>{{ mark.hora }}</strong><small>{{ date(mark.fecha) }}</small></div>
               }
             </div>
           </div>
+        </div>
+      }
+      @if (locked()) {
+        <div class="mark-overlay">
+          <form class="exit-card" data-native-enter (ngSubmit)="unlock()">
+            <h2>Panel bloqueado</h2>
+            <p>Se bloqueó por falta de uso. Escribe tu contraseña para volver a abrirlo.</p>
+            <label class="field">Contraseña<input type="password" name="unlock" [(ngModel)]="unlockPassword" autocomplete="current-password" /></label>
+            @if (lockError()) { <p class="form-error" role="alert">{{ lockError() }}</p> }
+            <div class="form-actions"><button type="submit" class="btn btn-primary">Reabrir panel</button></div>
+          </form>
         </div>
       }
       @if (exiting()) {
@@ -96,6 +108,9 @@ export class PanelPage implements OnDestroy {
   readonly exiting = signal(false);
   readonly exitError = signal('');
   password = '';
+  unlockPassword = '';
+  readonly locked = signal(false);
+  readonly lockError = signal('');
   /** Diferencia entre el reloj del servidor (el que vale) y el de este equipo. */
   private readonly offset = signal(0);
   private readonly now = signal(Date.now());
@@ -127,14 +142,15 @@ export class PanelPage implements OnDestroy {
       this.state.set(state);
       this.problem.set('');
     } catch (e) {
-      this.problem.set(errorText(e));
+      if (e instanceof HttpErrorResponse && e.status === 403) this.locked.set(true);
+      else this.problem.set(errorText(e));
     }
   }
 
   press(digit: string): void {
     if (this.result()) this.dismiss();
     this.dniError.set('');
-    this.dni.update(v => v.length < DNI_LENGTH ? v + digit : v);
+    this.dni.update(v => v.length < DOC_MAX ? v + digit : v);
   }
   erase(): void { this.dniError.set(''); this.dni.update(v => v.slice(0, -1)); }
   clear(): void { this.dniError.set(''); this.dni.set(''); }
@@ -142,9 +158,10 @@ export class PanelPage implements OnDestroy {
 
   @HostListener('window:keydown', ['$event'])
   onKey(event: KeyboardEvent): void {
+    if (this.locked()) return;
     if (this.exiting()) { if (event.key === 'Escape') this.closeExit(); return; }
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    if (/^[0-9]$/.test(event.key)) { event.preventDefault(); if (!event.repeat) this.press(event.key); return; }
+    if (/^[a-zA-Z0-9]$/.test(event.key)) { event.preventDefault(); if (!event.repeat) this.press(event.key.toUpperCase()); return; }
     if (event.key === 'Backspace') { event.preventDefault(); this.erase(); return; }
     if (event.key === 'Escape' || event.key === 'Delete') { event.preventDefault(); this.result() ? this.dismiss() : this.clear(); return; }
     if (event.key === 'Enter') {
@@ -158,7 +175,7 @@ export class PanelPage implements OnDestroy {
     if (this.result()) return this.dismiss();
     const dni = this.dni();
     if (!dni || this.busy()) return;
-    if (dni.length !== DNI_LENGTH) return this.dniError.set(`El DNI debe tener ${DNI_LENGTH} dígitos.`);
+    if (dni.length < DOC_MIN) return this.dniError.set(`El documento tiene al menos ${DOC_MIN} caracteres.`);
     this.busy.set(true);
     this.dni.set('');
     try {
@@ -166,7 +183,9 @@ export class PanelPage implements OnDestroy {
       void this.load();
     } catch (e) {
       // 401: la sesión terminó y la aplicación vuelve al ingreso.
-      if (!(e instanceof HttpErrorResponse && e.status === 401))
+      // 403: el panel se bloqueó por inactividad; se pide la contraseña para reabrirlo.
+      if (e instanceof HttpErrorResponse && e.status === 403) this.locked.set(true);
+      else if (!(e instanceof HttpErrorResponse && e.status === 401))
         this.show({ resultado: 'ERROR', nombre: null, estado: null, fecha: '', hora: '', aula: null, mensaje: errorText(e) });
     } finally {
       this.busy.set(false);
@@ -183,7 +202,7 @@ export class PanelPage implements OnDestroy {
   }
   symbol(m: MarkResult): string { return m.resultado === 'ASISTIO' ? '✓' : m.resultado === 'TARDANZA' || m.resultado === 'YA_MARCADO' ? '!' : '✕'; }
   heading(m: MarkResult): string {
-    return { ASISTIO: 'Asistido', TARDANZA: 'Tardanza', YA_MARCADO: 'Ya habías marcado', NO_ENCONTRADO: 'DNI no registrado',
+    return { ASISTIO: 'Asistido', TARDANZA: 'Tardanza', YA_MARCADO: 'Ya habías marcado', NO_ENCONTRADO: 'Documento no registrado',
       OTRA_AULA: 'Otra aula', NO_ACTIVO: 'No se registró', ERROR: 'No se guardó' }[m.resultado];
   }
   detail(m: MarkResult): string {
@@ -194,6 +213,22 @@ export class PanelPage implements OnDestroy {
       case 'OTRA_AULA': return 'Ese DNI no pertenece a las aulas de este panel. Avisa al auxiliar.';
       case 'NO_ACTIVO': return 'Tu matrícula no está activa. Avisa al auxiliar.';
       default: return `Tu asistencia NO quedó registrada. ${m.mensaje ?? ''}`;
+    }
+  }
+
+  async unlock(): Promise<void> {
+    if (!this.unlockPassword) return this.lockError.set('Escribe tu contraseña.');
+    const aulaIds = this.state()?.aulas.map(a => a.id) ?? this.auth.me()?.aulas.map(a => a.id) ?? [];
+    try {
+      await this.api.post('/panel/abrir', { aulaIds, clave: this.unlockPassword });
+      this.unlockPassword = '';
+      this.lockError.set('');
+      this.locked.set(false);
+      await this.auth.loadMe();
+      await this.load();
+    } catch (e) {
+      this.lockError.set(errorText(e));
+      this.unlockPassword = '';
     }
   }
 

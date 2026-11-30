@@ -25,7 +25,7 @@ const PAGE = 100;
       <button type="button" role="tab" [attr.aria-selected]="view() === 'cuotas'" (click)="view.set('cuotas')">Cuotas y cobros</button>
       <button type="button" role="tab" [attr.aria-selected]="view() === 'ajustes'" (click)="view.set('ajustes')">Configuración</button>
     </div>
-    @if (settings() && !settings()!.mensualidad) { <p class="info-strip">La mensualidad general está en S/ 0.00: no se generan cuotas (salvo alumnos con monto propio). <button type="button" class="btn btn-link" (click)="view.set('ajustes')">Configurarla</button></p> }
+    @if (settings() && !settings()!.mensualidad) { <p class="info-strip">Mensualidad sin configurar: no se generan cuotas (salvo alumnos con monto propio). <button type="button" class="btn btn-link" (click)="view.set('ajustes')">Configurarla</button></p> }
     @if (view() !== 'ajustes') {
       <div class="filter-bar">
         <label class="field">Buscar<input type="search" name="q" [ngModel]="query()" (ngModelChange)="query.set($event); limit.set(page)" placeholder="Nombre o DNI" /></label>

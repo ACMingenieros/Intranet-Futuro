@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
@@ -7,6 +7,9 @@ import { ASSETS } from './core/assets';
 import { Auth } from './core/auth';
 import { fecha, money, ROLE_LABEL } from './core/format';
 import { Debtor, Notices, Permission } from './core/models';
+
+/** Aviso de /api/notificaciones: clases de hoy, listas sin tomar, mensualidad sin configurar, deudores. */
+interface Aviso { tipo: string; texto: string; }
 import { Ui } from './core/ui';
 import { Modal } from './shared/modal';
 import { PasswordForm } from './shared/password-form';
@@ -17,6 +20,7 @@ const MENU: Item[] = [
   { path: '/marcar', label: 'Marcar asistencia', icon: 'id', permission: 'PANEL', group: 'Asistencia' },
   { path: '/asistencia', label: 'Registro', icon: 'check', permission: 'ASISTENCIA_VER', group: 'Asistencia' },
   { path: '/justificaciones', label: 'Justificaciones', icon: 'file', permission: 'ASISTENCIA_VER', group: 'Asistencia' },
+  { path: '/horarios', label: 'Horarios', icon: 'calendar', permission: 'AULAS_VER', group: 'Académico' },
   { path: '/mataderos', label: 'Mataderos', icon: 'target', permission: 'MATADERO_VER', group: 'Académico' },
   { path: '/resultados', label: 'Resultados', icon: 'chart', permission: 'MATADERO_VER', group: 'Académico' },
   { path: '/alumnos', label: 'Estudiantes', icon: 'users', permission: 'ALUMNOS_VER', group: 'Académico' },
@@ -67,14 +71,18 @@ const MENU: Item[] = [
           <div class="header-context"><span class="header-overline">SIGA Futuro</span><strong>{{ title() }}</strong></div>
           <div class="header-actions">
             @if (auth.can('EXPORTAR_TODO')) { <button type="button" class="btn export-all" [disabled]="exporting()" (click)="exportAll()" title="Descargar todos los datos en Excel">{{ exporting() ? 'Exportando…' : 'Exportar todo' }}</button> }
-            @if (auth.can('PAGOS_VER')) {
-              <div class="popover-anchor">
-                <button type="button" class="icon-button" [attr.aria-expanded]="open() === 'bell'" [attr.aria-label]="'Avisos de pago: ' + debtorCount() + ' alumnos con deuda vencida'" (click)="toggle('bell')">
+            <div class="popover-anchor">
+                <button type="button" class="icon-button" [attr.aria-expanded]="open() === 'bell'" [attr.aria-label]="'Avisos: ' + debtorCount() + ' pendientes'" (click)="toggle('bell')">
                   <svg class="nav-icon" aria-hidden="true"><use [attr.href]="spriteUrl('bell')" /></svg>
                   @if (debtorCount()) { <span class="badge">{{ debtorCount() > 99 ? '99+' : debtorCount() }}</span> }
                 </button>
                 @if (open() === 'bell') {
                   <div class="popover bell-panel">
+                    <h3>Avisos</h3>
+                    <ul>
+                      @for (x of visibles(); track $index) { <li><span>{{ x.texto }}</span></li> }
+                      @empty { <li class="empty">Sin avisos pendientes.</li> }
+                    </ul>
                     @if (notices(); as n) {
                       <h3>Deben mensualidad ({{ n.vencidos.length }})</h3>
                       <ul>
@@ -87,11 +95,10 @@ const MENU: Item[] = [
                         @empty { <li class="empty">Sin vencimientos próximos.</li> }
                       </ul>
                       <a class="btn btn-block" routerLink="/pagos" (click)="open.set('')">Ver todos en Pagos</a>
-                    } @else { <p class="empty">Cargando…</p> }
+                    } @else if (auth.can('PAGOS_VER')) { <p class="empty">Cargando…</p> }
                   </div>
                 }
               </div>
-            }
             <div class="popover-anchor">
               <button type="button" class="user-button" [attr.aria-expanded]="open() === 'user'" (click)="toggle('user')"><span class="avatar" aria-hidden="true">{{ auth.me()?.nombre?.charAt(0) }}</span><span class="user-name"><b>{{ auth.me()?.nombre }}</b><small>{{ roles[auth.me()!.rol] }}</small></span></button>
               @if (open() === 'user') {
@@ -129,7 +136,10 @@ export class Shell {
   readonly passwordOpen = signal(false);
   readonly exporting = signal(false);
   readonly notices = signal<Notices | null>(null);
-  readonly debtorCount = computed(() => this.notices()?.vencidos.length ?? 0);
+  readonly avisos = signal<Aviso[]>([]);
+  /** Los deudores ya se muestran en su propia sección; aquí van los demás avisos. */
+  readonly visibles = computed(() => this.avisos().filter(a => a.tipo !== 'DEUDORES'));
+  readonly debtorCount = computed(() => (this.notices()?.vencidos.length ?? 0) + this.visibles().length);
   readonly menu = computed(() => {
     const permissions = this.auth.me()?.permisos ?? [];
     return MENU.filter(item => !item.permission || permissions.includes(item.permission));
@@ -143,6 +153,9 @@ export class Shell {
   });
 
   constructor() {
+    const timer = setInterval(() => void this.loadAvisos(), 60_000);
+    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+    void this.loadAvisos();
     effect(() => {
       this.url();
       untracked(() => { this.mobileMenu.set(false); this.open.set(''); });
@@ -160,6 +173,10 @@ export class Shell {
   /** Con rutas por hash, la referencia al ícono debe incluir la dirección actual. */
   spriteUrl(icon: string): string { return '#icon-' + icon; }
 
+  async loadAvisos(): Promise<void> {
+    if (!this.auth.me()) return;
+    try { this.avisos.set(await this.api.get<Aviso[]>('/notificaciones')); } catch { /* la campana no bloquea el trabajo */ }
+  }
   async loadNotices(): Promise<void> {
     if (!this.auth.can('PAGOS_VER')) return;
     try { this.notices.set(await this.api.get<Notices>('/pagos/avisos')); } catch { /* la campana no bloquea el trabajo */ }
@@ -167,7 +184,7 @@ export class Shell {
   toggle(which: 'bell' | 'user'): void {
     const next = this.open() === which ? '' : which;
     this.open.set(next);
-    if (next === 'bell') void this.loadNotices();
+    if (next === 'bell') { void this.loadAvisos(); void this.loadNotices(); }
   }
   goDebtor(debtor: Debtor): void {
     this.open.set('');

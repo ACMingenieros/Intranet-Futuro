@@ -13,6 +13,7 @@ import { PaymentsPage } from './pages/payments';
 import { ReportsPage } from './pages/reports';
 import { ResultsPage } from './pages/results';
 import { RoomsPage } from './pages/rooms';
+import { SchedulesPage } from './pages/schedules';
 import { SettingsPage } from './pages/settings';
 import { StudentPage } from './pages/student';
 import { StudentsPage } from './pages/students';
@@ -32,6 +33,7 @@ export const routes: Routes = [
   { path: 'mataderos/:id', component: ExamDetailPage, title: 'Matadero', canActivate: [needs('MATADERO_VER')], canDeactivate: [leaveGrid] },
   { path: 'mataderos/:id/editar', component: ExamEditorPage, title: 'Editar matadero', canActivate: [needs('MATADERO_GESTIONAR')] },
   { path: 'resultados', component: ResultsPage, title: 'Resultados', canActivate: [needs('MATADERO_VER')] },
+  { path: 'horarios', component: SchedulesPage, title: 'Horarios', canActivate: [needs('AULAS_VER')] },
   { path: 'pagos', component: PaymentsPage, title: 'Pagos', canActivate: [needs('PAGOS_VER')] },
   { path: 'reportes', component: ReportsPage, title: 'Reportes', canActivate: [needs('REPORTES')] },
   { path: 'usuarios', component: UsersPage, title: 'Usuarios', canActivate: [needs('USUARIOS')] },

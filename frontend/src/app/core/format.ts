@@ -15,12 +15,12 @@ export const ROLE_LABEL: Record<string, string> = {
 };
 export const STATUS_LABEL: Record<string, string> = {
   ACTIVA: 'Activa', PENDIENTE: 'Pendiente', RETIRADA: 'Retirada', ASISTIO: 'Asistido', TARDANZA: 'Tardanza',
-  FALTA: 'Falta', JUSTIFICADA: 'Justificada', SIN_MARCA: 'Sin marca', APROBADA: 'Aprobada', RECHAZADA: 'Rechazada',
+  FALTA: 'Falta', JUSTIFICADA: 'Justificada', SIN_MARCA: 'Sin marca', SIN_TOMA: 'Sin toma', APROBADA: 'Aprobada', RECHAZADA: 'Rechazada',
   ABIERTO: 'Abierto', CERRADO: 'Cerrado', PAGADO: 'Pagado', VENCIDO: 'Vencido', PARCIAL: 'Parcial', ANULADO: 'Anulado',
 };
 export const STATUS_COLOR: Record<string, string> = {
   ACTIVA: 'green', PENDIENTE: 'amber', RETIRADA: '', ASISTIO: 'green', TARDANZA: 'amber', FALTA: 'red', JUSTIFICADA: 'blue',
-  SIN_MARCA: '', APROBADA: 'green', RECHAZADA: 'red', ABIERTO: 'amber', CERRADO: 'green', PAGADO: 'green',
+  SIN_MARCA: '', SIN_TOMA: 'amber', APROBADA: 'green', RECHAZADA: 'red', ABIERTO: 'amber', CERRADO: 'green', PAGADO: 'green',
   VENCIDO: 'red', PARCIAL: 'amber', ANULADO: '',
 };
 
