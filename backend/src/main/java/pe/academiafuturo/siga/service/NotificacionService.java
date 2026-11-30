@@ -1,0 +1,67 @@
+package pe.academiafuturo.siga.service;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import org.springframework.stereotype.Service;
+import pe.academiafuturo.siga.common.Db;
+import pe.academiafuturo.siga.common.Reloj;
+import pe.academiafuturo.siga.security.Actual;
+import pe.academiafuturo.siga.security.Permiso;
+import pe.academiafuturo.siga.security.UsuarioActual;
+
+/** Avisos para la campana de arriba a la derecha, según el rol de quien ingresa. */
+@Service
+public class NotificacionService {
+    private final Db db;
+    private final Reloj reloj;
+    private final PagoService pagos;
+
+    public NotificacionService(Db db, Reloj reloj, PagoService pagos) {
+        this.db = db;
+        this.reloj = reloj;
+        this.pagos = pagos;
+    }
+
+    public List<Map<String, Object>> listar() {
+        UsuarioActual user = Actual.usuario();
+        LocalDate hoy = reloj.hoy();
+        List<Map<String, Object>> items = new ArrayList<>();
+
+        if (!user.aulas().isEmpty()) {
+            for (Map<String, Object> h : db.list("""
+                    SELECT a.nombre AS aula, h.curso, h.hora_inicio AS "horaInicio"
+                      FROM horario h JOIN aula a ON a.id = h.aula_id
+                     WHERE h.aula_id IN (:aulas) AND h.dia_semana = :dia AND h.hora_fin >= :ahora
+                     ORDER BY h.hora_inicio
+                    """, Db.p("aulas", Db.ids(user.aulas()), "dia", hoy.getDayOfWeek().getValue(), "ahora", reloj.hora()))) {
+                items.add(Map.of("tipo", "CLASE",
+                        "texto", "Hoy te toca " + h.get("aula") + ": " + h.get("curso") + ", a las " + h.get("horaInicio")));
+            }
+        }
+
+        if (user.puede(Permiso.ASISTENCIA_VER)) {
+            for (Map<String, Object> a : db.list("""
+                    SELECT a.nombre AS aula FROM aula a
+                     WHERE (CAST(:todas AS boolean) OR a.id IN (:aulas))
+                       AND lista_cerrada(a.id, :hoy)
+                       AND NOT EXISTS (SELECT 1 FROM marca m WHERE m.aula_id = a.id AND m.fecha = :hoy)
+                     ORDER BY a.nombre
+                    """, Db.p("todas", user.todasLasAulas(), "aulas", Db.ids(user.aulas()), "hoy", hoy))) {
+                items.add(Map.of("tipo", "LISTA_SIN_TOMAR", "texto", "Hoy no se tomó la lista de " + a.get("aula")));
+            }
+        }
+
+        if (user.puede(Permiso.PAGOS_VER)) {
+            Map<String, Object> avisos = pagos.avisos();
+            if (!Boolean.TRUE.equals(avisos.get("configurada")))
+                items.add(Map.of("tipo", "MENSUALIDAD_SIN_CONFIGURAR",
+                        "texto", "La mensualidad no está configurada: no se generan cobros"));
+            int vencidos = ((List<?>) avisos.get("vencidos")).size();
+            if (vencidos > 0)
+                items.add(Map.of("tipo", "DEUDORES", "texto", vencidos + " alumnos con cuotas vencidas"));
+        }
+        return items;
+    }
+}

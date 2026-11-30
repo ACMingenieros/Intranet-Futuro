@@ -2,7 +2,7 @@ package pe.academiafuturo.siga.security;
 
 public enum Permiso {
     USUARIOS,
-    AULAS_VER, AULAS_GESTIONAR,
+    AULAS_VER, AULAS_GESTIONAR, HORARIOS_GESTIONAR,
     ALUMNOS_VER, ALUMNOS_GESTIONAR, APODERADOS,
     /** Puede abrir el panel de marcado. */
     PANEL,

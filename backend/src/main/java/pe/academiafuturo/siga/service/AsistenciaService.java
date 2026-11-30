@@ -11,8 +11,8 @@ import pe.academiafuturo.siga.security.Actual;
 import pe.academiafuturo.siga.security.UsuarioActual;
 
 /**
- * Falta = alumno activo sin marca en una fecha pasada en la que su aula tuvo al menos una marca.
- * Así no se inventan faltas en días sin clase.
+ * Falta = alumno activo sin marca en una lista cerrada (aula con horario ese día, ya terminado)
+ * que sí tuvo marcas. Lista cerrada sin ninguna marca = SIN_TOMA: no hay faltas inventadas.
  */
 @Service
 public class AsistenciaService {
@@ -48,8 +48,9 @@ public class AsistenciaService {
                        m.hora, m.origen, j.estado AS justificacion,
                        CASE WHEN m.estado IS NOT NULL THEN m.estado
                             WHEN j.estado = 'APROBADA' THEN 'JUSTIFICADA'
-                            WHEN :fecha < :hoy AND s.activo_desde <= :fecha AND (s.retirado_en IS NULL OR :fecha < s.retirado_en)
+                            WHEN lista_cerrada(a.id, :fecha) AND s.activo_desde <= :fecha AND (s.retirado_en IS NULL OR :fecha < s.retirado_en)
                                  AND EXISTS (SELECT 1 FROM marca x WHERE x.aula_id = a.id AND x.fecha = :fecha) THEN 'FALTA'
+                            WHEN lista_cerrada(a.id, :fecha) THEN 'SIN_TOMA'
                             ELSE 'SIN_MARCA' END AS estado
                   FROM alumno s
                   JOIN v_tramo_aula t ON t.alumno_id = s.id AND t.desde <= :fecha AND (t.hasta IS NULL OR :fecha < t.hasta)
@@ -72,16 +73,21 @@ public class AsistenciaService {
         p.put("desde", from);
         p.put("hasta", to);
         return db.list("""
-                WITH clase AS (SELECT DISTINCT aula_id, fecha FROM marca WHERE fecha BETWEEN :desde AND :hasta),
+                WITH clase AS (
+                    SELECT a.id AS aula_id, CAST(d AS date) AS fecha FROM aula a
+                      CROSS JOIN generate_series(CAST(:desde AS date), CAST(:hasta AS date), interval '1 day') d
+                     WHERE lista_cerrada(a.id, CAST(d AS date))
+                ),
                 esperado AS (
-                    SELECT s.id AS alumno_id, c.fecha FROM alumno s
+                    SELECT s.id AS alumno_id, c.aula_id, c.fecha FROM alumno s
                       JOIN v_tramo_aula t ON t.alumno_id = s.id
                       JOIN clase c ON c.aula_id = t.aula_id AND c.fecha >= t.desde AND (t.hasta IS NULL OR c.fecha < t.hasta)
                      WHERE c.fecha < :hoy AND s.activo_desde <= c.fecha AND (s.retirado_en IS NULL OR c.fecha < s.retirado_en)
                 ),
                 ausencia AS (
                     SELECT e.alumno_id, count(*) AS faltas FROM esperado e
-                     WHERE NOT EXISTS (SELECT 1 FROM marca m WHERE m.alumno_id = e.alumno_id AND m.fecha = e.fecha)
+                     WHERE EXISTS (SELECT 1 FROM marca x WHERE x.aula_id = e.aula_id AND x.fecha = e.fecha)
+                       AND NOT EXISTS (SELECT 1 FROM marca m WHERE m.alumno_id = e.alumno_id AND m.fecha = e.fecha)
                        AND NOT EXISTS (SELECT 1 FROM justificacion j WHERE j.alumno_id = e.alumno_id AND j.fecha = e.fecha
                                         AND j.estado = 'APROBADA')
                      GROUP BY e.alumno_id
