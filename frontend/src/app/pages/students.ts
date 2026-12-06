@@ -47,7 +47,8 @@ export class StudentsPage {
   private readonly api = inject(Api);
   private readonly ui = inject(Ui);
   private readonly router = inject(Router);
-  readonly conditions = CONDITIONS;
+  conditions: string[] = CONDITIONS;
+  readonly conditionsReady = this.api.get<string[]>('/condiciones').then(list => (this.conditions = list)).catch(() => undefined);
   readonly page = PAGE;
   readonly students = signal<Student[]>([]);
   readonly loading = signal(true);

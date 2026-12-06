@@ -6,7 +6,8 @@ import java.util.UUID;
 
 /** Estado del usuario leído de la base de datos en cada solicitud. */
 public record UsuarioActual(UUID id, String login, String nombre, Rol rol, UUID sesionId,
-                            boolean debeCambiarClave, Set<UUID> aulas, Set<UUID> panelAulas) {
+                            boolean debeCambiarClave, Set<UUID> aulas, Set<UUID> panelAulas,
+                            Set<Permiso> extras) {
 
     public boolean enPanel() {
         return !panelAulas.isEmpty();
@@ -15,7 +16,10 @@ public record UsuarioActual(UUID id, String login, String nombre, Rol rol, UUID 
     public Set<Permiso> permisos() {
         if (debeCambiarClave) return Set.of();
         if (enPanel()) return EnumSet.of(Permiso.PANEL_ACTIVO);
-        return rol.permisos();
+        Set<Permiso> todos = EnumSet.noneOf(Permiso.class);
+        todos.addAll(rol.permisos());
+        todos.addAll(extras);
+        return todos;
     }
 
     public boolean puede(Permiso permiso) {

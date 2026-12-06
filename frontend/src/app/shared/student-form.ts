@@ -21,6 +21,7 @@ import { Modal } from './modal';
         <div class="form-row">
           <label class="field">Aula<select name="aulaId" [(ngModel)]="form.aulaId" required><option value="">Elige…</option>@for (r of rooms(); track r.id) { @if (r.activa || r.id === form.aulaId) { <option [value]="r.id">{{ r.nombre }}</option> } }</select></label>
           <label class="field">Condición<select name="condicion" [(ngModel)]="form.condicion">@for (c of conditions; track c) { <option [value]="c">{{ c }}</option> }</select></label>
+          @if (auth.can('ALUMNOS_GESTIONAR')) { <div class="row-actions"><input name="nuevaCondicion" [(ngModel)]="newCondition" maxlength="40" placeholder="Nueva condición" /><button type="button" class="btn" (click)="addCondition()">Crear condición</button></div> }
           <label class="field">Carrera<input name="carrera" [(ngModel)]="form.carrera" list="careers" maxlength="80" /><datalist id="careers">@for (c of careers; track c) { <option [value]="c"></option> }</datalist></label>
         </div>
         <div class="form-row">
@@ -61,12 +62,24 @@ export class StudentForm implements OnInit {
   private foto: File | null = null;
   readonly error = signal('');
   readonly busy = signal(false);
-  readonly conditions = CONDITIONS;
+  conditions: string[] = CONDITIONS;
+  newCondition = '';
+  readonly conditionsReady = this.api.get<string[]>('/condiciones').then(list => (this.conditions = list)).catch(() => undefined);
   readonly careers = CAREERS;
   form = {
     dni: '', nombres: '', apellidos: '', carrera: '', condicion: 'CPU', aulaId: '', telefono: '', estado: 'ACTIVA',
     fechaAlta: today(), mensualidad: null as number | null, diaPago: null as number | null, cobroDesde: '',
   };
+
+  async addCondition(): Promise<void> {
+    const nombre = this.newCondition.trim();
+    if (!nombre) return;
+    if (await this.ui.run(() => this.api.post('/condiciones', { nombre }), 'Condición creada')) {
+      this.form.condicion = nombre;
+      this.newCondition = '';
+      this.conditions = await this.api.get<string[]>('/condiciones');
+    }
+  }
 
   async ngOnInit(): Promise<void> {
     const s = this.student();

@@ -43,4 +43,14 @@ public class UsuarioController {
     public void clave(@PathVariable UUID id, @RequestBody Clave body) {
         usuarios.restablecerClave(id, body.clave());
     }
+
+    public record Permisos(java.util.List<String> permisos) {
+    }
+
+    @PutMapping("/{id}/permisos")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void permisos(@PathVariable UUID id, @RequestBody Permisos body) {
+        usuarios.permisosExtra(id, body.permisos());
+    }
+
 }

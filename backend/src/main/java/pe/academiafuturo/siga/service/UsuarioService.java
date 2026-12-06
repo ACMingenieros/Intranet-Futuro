@@ -34,6 +34,10 @@ public class UsuarioService {
         db.list("SELECT usuario_id AS u, aula_id AS a FROM usuario_aula")
                 .forEach(r -> aulas.computeIfAbsent(r.get("u"), k -> new ArrayList<>()).add(r.get("a")));
         users.forEach(u -> u.put("aulaIds", aulas.getOrDefault(u.get("id"), List.of())));
+        Map<Object, List<Object>> extras = new HashMap<>();
+        db.list("SELECT usuario_id AS u, permiso AS p FROM usuario_permiso")
+                .forEach(r -> extras.computeIfAbsent(r.get("u"), k -> new ArrayList<>()).add(r.get("p")));
+        users.forEach(u -> u.put("permisosExtra", extras.getOrDefault(u.get("id"), List.of())));
         return users;
     }
 
@@ -116,4 +120,21 @@ public class UsuarioService {
         if (nombre == null || nombre.length() > 160) throw ApiException.bad("Escribe el nombre de la persona");
         return nombre;
     }
+
+    /** Permisos que el administrador puede conceder además del rol. */
+    private static final Set<String> CONCEDIBLES = Set.of("PAGOS_GESTIONAR", "PAGOS_VER");
+
+    @Transactional
+    public void permisosExtra(UUID id, List<String> permisos) {
+        List<String> nuevos = permisos == null ? List.of() : permisos.stream().distinct().toList();
+        for (String p : nuevos)
+            if (!CONCEDIBLES.contains(p)) throw ApiException.bad("Ese permiso no se puede conceder: " + p);
+        Map<String, Object> before = foto(id);
+        db.run("DELETE FROM usuario_permiso WHERE usuario_id = :id", Db.p("id", id));
+        for (String p : nuevos)
+            db.run("INSERT INTO usuario_permiso (usuario_id, permiso) VALUES (:id, :p)", Db.p("id", id, "p", p));
+        bitacora.registrar("EDITAR", "usuario", id, "Permisos adicionales de " + before.get("login") + ": "
+                + (nuevos.isEmpty() ? "ninguno" : String.join(", ", nuevos)), before, foto(id));
+    }
+
 }

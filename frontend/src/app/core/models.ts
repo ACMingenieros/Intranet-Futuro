@@ -80,7 +80,7 @@ export interface Notices { vencidos: Debtor[]; porVencer: Debtor[]; diasAviso: n
 export interface PaymentSettings { mensualidad: number; diaPago: number; diasAviso: number; }
 export interface UserRow {
   id: string; login: string; nombre: string; rol: Role; activo: boolean; debeCambiarClave: boolean;
-  ultimoIngreso: string | null; aulaIds: string[];
+  ultimoIngreso: string | null; aulaIds: string[]; permisosExtra: string[];
 }
 export interface AuditRow {
   id: number; fecha: string; usuario: string; rol: string | null; accion: string; entidad: string; descripcion: string;

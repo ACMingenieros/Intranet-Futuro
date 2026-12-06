@@ -12,7 +12,6 @@ import pe.academiafuturo.siga.security.UsuarioActual;
 
 @Service
 public class AlumnoService {
-    private static final List<String> CONDICIONES = List.of("CPU", "Pre", "Colegiales");
     private static final List<String> ESTADOS = List.of("ACTIVA", "PENDIENTE", "RETIRADA");
     private final Db db;
     private final Reloj reloj;
@@ -152,8 +151,10 @@ public class AlumnoService {
         String apellidos = AulaService.texto(d.apellidos(), 100, "Faltan los apellidos");
         String carrera = Texto.limpio(d.carrera());
         if (carrera != null && carrera.length() > 80) throw ApiException.bad("El nombre de la carrera es demasiado largo");
-        String condicion = CONDICIONES.stream().filter(c -> c.equalsIgnoreCase(Objects.toString(Texto.limpio(d.condicion()), "")))
-                .findFirst().orElseThrow(() -> ApiException.bad("La condición debe ser CPU, Pre o Colegiales"));
+        String condicion = db.one("SELECT nombre FROM condicion WHERE lower(nombre) = lower(:n)",
+                        Db.p("n", Objects.toString(Texto.limpio(d.condicion()), "")))
+                .map(r -> (String) r.get("nombre"))
+                .orElseThrow(() -> ApiException.bad("La condición no existe. Créala en la pantalla de alumnos."));
         if (d.aulaId() == null) throw ApiException.bad("Elige el aula");
         db.require("SELECT id FROM aula WHERE id = :id", Db.p("id", d.aulaId()), "Aula no encontrada");
         String telefono = Texto.limpio(d.telefono());

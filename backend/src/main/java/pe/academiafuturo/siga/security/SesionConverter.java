@@ -50,8 +50,11 @@ public class SesionConverter implements Converter<Jwt, AbstractAuthenticationTok
             // Si le quitan todas las aulas, la sesión sigue en modo panel y no recupera permisos.
             Arrays.stream(stored.split(",")).map(UUID::fromString).forEach(panel::add);
         }
+        Set<Permiso> extras = java.util.EnumSet.noneOf(Permiso.class);
+        db.list("SELECT permiso FROM usuario_permiso WHERE usuario_id = :id", Db.p("id", userId))
+                .forEach(r -> extras.add(Permiso.valueOf((String) r.get("permiso"))));
         UsuarioActual user = new UsuarioActual(userId, (String) row.get("login"), (String) row.get("nombre"),
-                Rol.valueOf((String) row.get("rol")), sesionId, (Boolean) row.get("cambiar"), aulas, panel);
+                Rol.valueOf((String) row.get("rol")), sesionId, (Boolean) row.get("cambiar"), aulas, panel, extras);
         return new Autenticacion(user, jwt);
     }
 

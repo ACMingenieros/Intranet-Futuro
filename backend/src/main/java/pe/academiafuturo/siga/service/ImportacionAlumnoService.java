@@ -34,7 +34,8 @@ public class ImportacionAlumnoService {
                 "Mensualidad", "Día de pago", "Fecha de alta");
         Excel.Libro book = new Excel.Libro().hoja("Alumnos", titles, List.of());
         book.columnaTexto(0, 0).columnaTexto(0, 6).ancho(0, 1, 24).ancho(0, 2, 28).ancho(0, 3, 28).ancho(0, 5, 28);
-        book.opciones(0, 1, 2000, 4, 4, "CPU", "Pre", "Colegiales");
+        book.opciones(0, 1, 2000, 4, 4, db.list("SELECT nombre FROM condicion ORDER BY nombre").stream()
+                .map(r -> (String) r.get("nombre")).toArray(String[]::new));
         book.opciones(0, 1, 2000, 7, 7, "Activa", "Pendiente", "Retirada");
         book.hoja("Aulas", List.of("Nombre exacto del aula"),
                 db.list("SELECT nombre FROM aula WHERE activa ORDER BY nombre").stream()

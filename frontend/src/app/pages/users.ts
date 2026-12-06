@@ -11,7 +11,7 @@ const CAN: Record<Role, string> = {
   SUPERADMIN: 'Todo, excepto marcar asistencia en el panel. Es el único que crea usuarios y aulas.',
   DIRECTOR: 'Crea y cierra mataderos, ve la clave, aprueba justificaciones, consulta pagos, reportes y el registro de actividad.',
   SECRETARIA: 'Registra alumnos y apoderados, cobra y gestiona cuotas, registra justificaciones, ve reportes.',
-  AUXILIAR: 'Solo sus aulas: abre el panel de marcado, corrige asistencia con motivo y registra alternativas de mataderos abiertos.',
+  AUXILIAR: 'Solo sus aulas: abre el panel de marcado, corrige asistencia con motivo y sube notas de mataderos. Ve cobros, pagos y deudores de todas las aulas; registrar pagos requiere el permiso adicional.',
 };
 
 /** Contraseña temporal sin caracteres que se confundan (0/O, 1/l/I). */
@@ -54,6 +54,11 @@ function temporary(): string {
               @empty { <p class="empty">Primero crea las aulas.</p> }
             </fieldset>
           }
+          @if (form.rol === 'AUXILIAR') {
+            <fieldset><legend>Permisos adicionales</legend>
+              <label class="check"><input type="checkbox" [checked]="form.extras.includes('PAGOS_GESTIONAR')" (change)="toggleExtra('PAGOS_GESTIONAR')" /> Registrar cobros y pagos de todas las aulas</label>
+            </fieldset>
+          }
           @if (current) { <label class="check"><input type="checkbox" name="activo" [(ngModel)]="form.activo" /> Cuenta activa</label> }
           @else { <label class="field">Contraseña temporal (la cambiará al ingresar)<input name="clave" [(ngModel)]="form.clave" required autocomplete="off" /></label><button type="button" class="btn" (click)="form.clave = generate()">Generar una</button> }
           @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
@@ -93,7 +98,10 @@ export class UsersPage {
   form = this.blank();
 
   constructor() { void this.load(); }
-  private blank() { return { nombre: '', login: '', rol: 'AUXILIAR' as Role, aulaIds: [] as string[], activo: true, clave: '' }; }
+  private blank() { return { nombre: '', login: '', rol: 'AUXILIAR' as Role, aulaIds: [] as string[], extras: [] as string[], activo: true, clave: '' }; }
+  toggleExtra(permiso: string): void {
+    this.form.extras = this.form.extras.includes(permiso) ? this.form.extras.filter(x => x !== permiso) : [...this.form.extras, permiso];
+  }
   async load(): Promise<void> {
     await this.ui.run(async () => {
       const [users, rooms] = await Promise.all([this.api.get<UserRow[]>('/usuarios'), this.api.get<Room[]>('/aulas')]);
@@ -107,7 +115,7 @@ export class UsersPage {
   }
   open(u: UserRow | null): void {
     this.current = u;
-    this.form = u ? { nombre: u.nombre, login: u.login, rol: u.rol, aulaIds: [...u.aulaIds], activo: u.activo, clave: '' } : this.blank();
+    this.form = u ? { nombre: u.nombre, login: u.login, rol: u.rol, aulaIds: [...u.aulaIds], extras: [...(u.permisosExtra ?? [])], activo: u.activo, clave: '' } : this.blank();
     this.error.set('');
     this.editing.set(true);
   }
@@ -115,8 +123,10 @@ export class UsersPage {
   async save(): Promise<void> {
     const f = this.form;
     try {
-      if (this.current) await this.api.put('/usuarios/' + this.current.id, { nombre: f.nombre, rol: f.rol, aulaIds: f.aulaIds, activo: f.activo });
-      else await this.api.post('/usuarios', { login: f.login, nombre: f.nombre, rol: f.rol, aulaIds: f.aulaIds, clave: f.clave });
+      let id = this.current?.id;
+      if (this.current) await this.api.put('/usuarios/' + id, { nombre: f.nombre, rol: f.rol, aulaIds: f.aulaIds, activo: f.activo });
+      else id = (await this.api.post<{ id: string }>('/usuarios', { login: f.login, nombre: f.nombre, rol: f.rol, aulaIds: f.aulaIds, clave: f.clave })).id;
+      await this.api.put(`/usuarios/${id}/permisos`, { permisos: f.extras });
       this.editing.set(false);
       this.ui.notify('Usuario guardado');
       await Promise.all([this.load(), this.ui.run(() => this.auth.loadMe())]);
