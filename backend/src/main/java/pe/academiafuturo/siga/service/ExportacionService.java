@@ -29,7 +29,8 @@ public class ExportacionService {
 
     // Consultas completas. Nunca incluyen contraseñas ni tokens.
     private static final String ALUMNOS = """
-            SELECT s.dni AS "DNI", s.apellidos AS "Apellidos", s.nombres AS "Nombres", s.carrera AS "Carrera",
+            SELECT s.dni AS "DNI", s.tipo_documento AS "Tipo de documento", s.apellidos AS "Apellidos",
+                   s.nombres AS "Nombres", s.carrera AS "Carrera",
                    s.condicion AS "Condición", a.nombre AS "Aula", s.telefono AS "Teléfono", s.estado AS "Estado",
                    s.fecha_alta AS "Fecha de alta", s.mensualidad AS "Mensualidad", s.dia_pago AS "Día de pago",
                    s.cobro_desde AS "Cobrar desde", s.retirado_en AS "Retirado el"

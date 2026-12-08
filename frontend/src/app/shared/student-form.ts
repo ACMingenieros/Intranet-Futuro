@@ -2,8 +2,8 @@ import { Component, inject, input, OnInit, output, signal } from '@angular/core'
 import { FormsModule } from '@angular/forms';
 import { Api, errorText } from '../core/api';
 import { Auth } from '../core/auth';
-import { CAREERS, CONDITIONS, today } from '../core/format';
-import { Room, Student } from '../core/models';
+import { CAREERS, CONDITIONS, DOCUMENT_TYPES, today } from '../core/format';
+import { DocumentType, Room, Student } from '../core/models';
 import { Ui } from '../core/ui';
 import { Modal } from './modal';
 
@@ -14,7 +14,8 @@ import { Modal } from './modal';
     <app-modal [title]="student() ? 'Editar estudiante' : 'Nuevo estudiante'" [wide]="true" (closed)="closed.emit()">
       <form class="form" (ngSubmit)="save()">
         <div class="form-row">
-          <label class="field">DNI<input name="dni" [(ngModel)]="form.dni" inputmode="numeric" maxlength="8" required /></label>
+          <label class="field">Documento<select name="tipoDocumento" [(ngModel)]="form.tipoDocumento">@for (t of docTypes; track t[0]) { <option [value]="t[0]">{{ t[1].label }}</option> }</select></label>
+          <label class="field">Número ({{ doc().hint }})<input name="dni" [(ngModel)]="form.dni" [attr.inputmode]="doc().numeric ? 'numeric' : null" [maxlength]="doc().max" [pattern]="doc().pattern" required /></label>
           <label class="field">Nombres<input name="nombres" [(ngModel)]="form.nombres" maxlength="100" required /></label>
           <label class="field">Apellidos<input name="apellidos" [(ngModel)]="form.apellidos" maxlength="100" required /></label>
         </div>
@@ -66,8 +67,10 @@ export class StudentForm implements OnInit {
   newCondition = '';
   readonly conditionsReady = this.api.get<string[]>('/condiciones').then(list => (this.conditions = list)).catch(() => undefined);
   readonly careers = CAREERS;
+  readonly docTypes = Object.entries(DOCUMENT_TYPES);
+  readonly doc = () => DOCUMENT_TYPES[this.form.tipoDocumento];
   form = {
-    dni: '', nombres: '', apellidos: '', carrera: '', condicion: 'CPU', aulaId: '', telefono: '', estado: 'ACTIVA',
+    tipoDocumento: 'DNI' as DocumentType, dni: '', nombres: '', apellidos: '', carrera: '', condicion: 'CPU', aulaId: '', telefono: '', estado: 'ACTIVA',
     fechaAlta: today(), mensualidad: null as number | null, diaPago: null as number | null, cobroDesde: '',
   };
 
@@ -84,7 +87,7 @@ export class StudentForm implements OnInit {
   async ngOnInit(): Promise<void> {
     const s = this.student();
     if (s) this.form = {
-      dni: s.dni, nombres: s.nombres, apellidos: s.apellidos, carrera: s.carrera ?? '', condicion: s.condicion,
+      tipoDocumento: s.tipoDocumento ?? 'DNI', dni: s.dni, nombres: s.nombres, apellidos: s.apellidos, carrera: s.carrera ?? '', condicion: s.condicion,
       aulaId: s.aulaId, telefono: s.telefono ?? '', estado: s.estado, fechaAlta: s.fechaAlta,
       mensualidad: s.mensualidad ?? null, diaPago: s.diaPago ?? null, cobroDesde: s.cobroDesde ?? '',
     };

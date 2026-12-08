@@ -24,7 +24,7 @@ type Tab = 'asistencia' | 'mataderos' | 'apoderados' | 'pagos';
   template: `
     <p><a routerLink="/alumnos">‹ Volver a estudiantes</a></p>
     @if (data(); as d) {
-      <div class="page-title"><div><h1>{{ d.alumno.apellidos }}, {{ d.alumno.nombres }}</h1><p>DNI {{ d.alumno.dni }} · {{ d.alumno.aula }}</p></div>
+      <div class="page-title"><div><h1>{{ d.alumno.apellidos }}, {{ d.alumno.nombres }}</h1><p>{{ d.alumno.tipoDocumento === 'PASAPORTE' ? 'Pasaporte' : d.alumno.tipoDocumento }} {{ d.alumno.dni }} · {{ d.alumno.aula }}</p></div>
         @if (auth.can('ALUMNOS_GESTIONAR')) { <div class="title-actions"><button type="button" class="btn" (click)="remove(d.alumno)">Eliminar</button><button type="button" class="btn btn-primary" (click)="editing.set(true)">Editar</button></div> }
       </div>
       <dl class="facts surface padded">

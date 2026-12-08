@@ -14,8 +14,9 @@ export interface Room extends Ref {
   cicloId: string | null; ciclo: string | null; horaEntrada: string; toleranciaMin: number; activa: boolean; alumnos: number;
 }
 export interface Cycle extends Ref { inicio: string; fin: string; activo: boolean; aulas: number; }
+export type DocumentType = 'DNI' | 'CE' | 'PASAPORTE';
 export interface Student {
-  id: string; dni: string; nombres: string; apellidos: string; carrera: string | null; condicion: string; aulaId: string;
+  id: string; tipoDocumento: DocumentType; dni: string; nombres: string; apellidos: string; carrera: string | null; condicion: string; aulaId: string;
   aula: string; telefono: string | null; estado: 'ACTIVA' | 'PENDIENTE' | 'RETIRADA'; fechaAlta: string;
   mensualidad?: number | null; diaPago?: number | null; cobroDesde?: string | null;
 }

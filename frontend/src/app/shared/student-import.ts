@@ -18,7 +18,7 @@ const SHOWN = 300;
       @if (!review()) {
         <ol class="steps">
           <li><button type="button" class="btn" (click)="template()">Descargar plantilla de Excel</button></li>
-          <li>Llénala. La hoja «Aulas» tiene los nombres exactos. En alumnos que ya existen, una celda vacía conserva el dato anterior.</li>
+          <li>Llénala. La hoja «Aulas» tiene los nombres exactos. Si «Tipo de documento» va vacío, se toma como DNI. En alumnos que ya existen, una celda vacía conserva el dato anterior.</li>
           <li><label class="field">Sube el archivo (.xlsx o .csv)<input type="file" accept=".xlsx,.csv,.txt" (change)="file($event)" [disabled]="busy()" /></label></li>
         </ol>
         <label class="field">…o pega las celdas desde Excel, incluida la fila de títulos<textarea rows="5" name="pasted" [(ngModel)]="pasted" spellcheck="false"></textarea></label>

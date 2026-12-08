@@ -1,19 +1,20 @@
-import { Component, input, output } from '@angular/core';
-import { DialogModule } from 'primeng/dialog';
+import { AfterViewInit, Component, ElementRef, input, output, viewChild } from '@angular/core';
 
+/** Ventana modal con el <dialog> nativo del navegador: Esc o la X la cierran; el fondo queda bloqueado. */
 @Component({
   selector: 'app-modal',
-  imports: [DialogModule],
   template: `
-    <p-dialog [visible]="true" (visibleChange)="onVisible($event)" [header]="title()" [modal]="true" [draggable]="false"
-      [resizable]="false" appendTo="body" styleClass="futuro-dialog" [style]="{ width: wide() ? 'min(60rem, 96vw)' : 'min(36rem, 96vw)' }">
-      <ng-content />
-    </p-dialog>
+    <dialog #dialog class="modal" [class.wide]="wide()" [attr.aria-label]="title()" (cancel)="$event.preventDefault(); closed.emit()">
+      <header class="modal-head"><h2>{{ title() }}</h2><button type="button" class="modal-close" aria-label="Cerrar" (click)="closed.emit()">×</button></header>
+      <div class="modal-body"><ng-content /></div>
+    </dialog>
   `,
 })
-export class Modal {
+export class Modal implements AfterViewInit {
   readonly title = input.required<string>();
   readonly wide = input(false);
   readonly closed = output<void>();
-  onVisible(visible: boolean): void { if (!visible) this.closed.emit(); }
+  private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+
+  ngAfterViewInit(): void { this.dialog().nativeElement.showModal(); }
 }

@@ -23,20 +23,23 @@ public class ImportacionAlumnoService {
     }
 
     private static final Map<String, String> COLUMNAS = Map.ofEntries(
-            Map.entry("dni", "dni"), Map.entry("nombres", "nombres"), Map.entry("apellidos", "apellidos"),
+            Map.entry("dni", "dni"), Map.entry("documento", "dni"), Map.entry("numero de documento", "dni"),
+            Map.entry("tipo de documento", "tipo"), Map.entry("tipo documento", "tipo"), Map.entry("nombres", "nombres"), Map.entry("apellidos", "apellidos"),
             Map.entry("carrera", "carrera"), Map.entry("condicion", "condicion"), Map.entry("aula", "aula"),
             Map.entry("telefono", "telefono"), Map.entry("celular", "telefono"), Map.entry("estado", "estado"),
             Map.entry("mensualidad", "mensualidad"), Map.entry("dia de pago", "dia"), Map.entry("dia pago", "dia"),
             Map.entry("fecha de alta", "alta"), Map.entry("fecha alta", "alta"));
 
     public byte[] plantilla() {
-        List<String> titles = List.of("DNI", "Nombres", "Apellidos", "Carrera", "Condición", "Aula", "Teléfono", "Estado",
-                "Mensualidad", "Día de pago", "Fecha de alta");
+        List<String> titles = List.of("DNI", "Tipo de documento", "Nombres", "Apellidos", "Carrera", "Condición", "Aula",
+                "Teléfono", "Estado", "Mensualidad", "Día de pago", "Fecha de alta");
         Excel.Libro book = new Excel.Libro().hoja("Alumnos", titles, List.of());
-        book.columnaTexto(0, 0).columnaTexto(0, 6).ancho(0, 1, 24).ancho(0, 2, 28).ancho(0, 3, 28).ancho(0, 5, 28);
-        book.opciones(0, 1, 2000, 4, 4, db.list("SELECT nombre FROM condicion ORDER BY nombre").stream()
+        book.columnaTexto(0, 0).columnaTexto(0, 7).ancho(0, 1, 18).ancho(0, 2, 24).ancho(0, 3, 28).ancho(0, 4, 28)
+                .ancho(0, 6, 28);
+        book.opciones(0, 1, 2000, 1, 1, "DNI", "CE", "Pasaporte");
+        book.opciones(0, 1, 2000, 5, 5, db.list("SELECT nombre FROM condicion ORDER BY nombre").stream()
                 .map(r -> (String) r.get("nombre")).toArray(String[]::new));
-        book.opciones(0, 1, 2000, 7, 7, "Activa", "Pendiente", "Retirada");
+        book.opciones(0, 1, 2000, 8, 8, "Activa", "Pendiente", "Retirada");
         book.hoja("Aulas", List.of("Nombre exacto del aula"),
                 db.list("SELECT nombre FROM aula WHERE activa ORDER BY nombre").stream()
                         .map(r -> List.of(r.get("nombre"))).toList());
@@ -58,7 +61,7 @@ public class ImportacionAlumnoService {
         Map<String, UUID> rooms = new HashMap<>();
         db.list("SELECT id, nombre FROM aula").forEach(r -> rooms.put(Texto.clave((String) r.get("nombre")), (UUID) r.get("id")));
         Map<String, Integer> times = new HashMap<>();
-        table.stream().skip(1).forEach(r -> times.merge(dni(cell(r, index, "dni")), 1, Integer::sum));
+        table.stream().skip(1).forEach(r -> times.merge(dni(cell(r, index, "dni"), cell(r, index, "tipo")), 1, Integer::sum));
 
         record Pending(UUID id, AlumnoService.Datos data, Map<String, Object> before) {
         }
@@ -67,7 +70,7 @@ public class ImportacionAlumnoService {
         int errors = 0;
         for (int i = 1; i < table.size(); i++) {
             List<String> raw = table.get(i);
-            String dni = dni(cell(raw, index, "dni"));
+            String dni = dni(cell(raw, index, "dni"), cell(raw, index, "tipo"));
             List<String> problems = new ArrayList<>();
             String action = "NUEVO";
             try {
@@ -80,7 +83,7 @@ public class ImportacionAlumnoService {
                     room = rooms.get(Texto.clave(roomName));
                     if (room == null) throw ApiException.bad("No existe el aula «" + roomName + "»");
                 }
-                var data = new AlumnoService.Datos(dni,
+                var data = new AlumnoService.Datos(text(raw, index, "tipo", before, "tipo_documento"), dni,
                         text(raw, index, "nombres", before, "nombres"),
                         text(raw, index, "apellidos", before, "apellidos"),
                         text(raw, index, "carrera", before, "carrera"),
@@ -130,7 +133,7 @@ public class ImportacionAlumnoService {
     }
 
     private static boolean same(AlumnoService.Datos d, Map<String, Object> b) {
-        return Objects.equals(d.nombres(), b.get("nombres")) && Objects.equals(d.apellidos(), b.get("apellidos"))
+        return Objects.equals(d.tipoDocumento(), b.get("tipo_documento")) && Objects.equals(d.nombres(), b.get("nombres")) && Objects.equals(d.apellidos(), b.get("apellidos"))
                 && Objects.equals(d.carrera(), b.get("carrera")) && Objects.equals(d.condicion(), b.get("condicion"))
                 && Objects.equals(d.aulaId(), b.get("aula_id")) && Objects.equals(d.telefono(), b.get("telefono"))
                 && Objects.equals(d.estado(), b.get("estado")) && Objects.equals(d.fechaAlta(), b.get("fecha_alta"))
@@ -151,11 +154,12 @@ public class ImportacionAlumnoService {
         return before == null ? null : (String) before.get(column);
     }
 
-    private static String dni(String value) {
+    private static String dni(String value, String tipo) {
         String limpio = value.replaceAll("\\s", "").toUpperCase(java.util.Locale.ROOT);
-        // Excel suele quitar el cero inicial de un DNI: solo se completa un número de 7 dígitos.
-        // Un pasaporte de 6 o 7 caracteres no se toca; si está mal, la validación lo marca.
-        return limpio.matches("\\d{7}") ? "0" + limpio : limpio;
+        // Excel suele quitar el cero inicial de un DNI: solo se completa un DNI de 7 dígitos.
+        // Un CE o pasaporte no se toca; si está mal, la validación lo marca.
+        boolean esDni = Texto.clave(tipo).isEmpty() || Texto.clave(tipo).equals("dni");
+        return esDni && limpio.matches("\\d{7}") ? "0" + limpio : limpio;
     }
 
     private static LocalDate date(String value) {

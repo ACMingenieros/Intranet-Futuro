@@ -23,13 +23,14 @@ public class AlumnoService {
         this.bitacora = bitacora;
     }
 
-    public record Datos(String dni, String nombres, String apellidos, String carrera, String condicion, UUID aulaId,
-                        String telefono, String estado, LocalDate fechaAlta, BigDecimal mensualidad, Integer diaPago,
-                        LocalDate cobroDesde) {
+    /** tipoDocumento vacío = DNI. */
+    public record Datos(String tipoDocumento, String dni, String nombres, String apellidos, String carrera, String condicion,
+                        UUID aulaId, String telefono, String estado, LocalDate fechaAlta, BigDecimal mensualidad,
+                        Integer diaPago, LocalDate cobroDesde) {
     }
 
     private static final String CAMPOS = """
-            s.id, s.dni, s.nombres, s.apellidos, s.carrera, s.condicion, s.aula_id AS "aulaId", a.nombre AS aula,
+            s.id, s.tipo_documento AS "tipoDocumento", s.dni, s.nombres, s.apellidos, s.carrera, s.condicion, s.aula_id AS "aulaId", a.nombre AS aula,
             s.telefono, s.estado, s.fecha_alta AS "fechaAlta", s.mensualidad, s.dia_pago AS "diaPago",
             s.cobro_desde AS "cobroDesde"
             """;
@@ -97,7 +98,7 @@ public class AlumnoService {
     @Transactional
     public UUID crear(Datos d) {
         Datos x = validar(d);
-        if (idPorDni(x.dni()).isPresent()) throw ApiException.conflict("Ya existe un alumno con el DNI " + x.dni());
+        if (idPorDni(x.dni()).isPresent()) throw ApiException.conflict("Ya existe un alumno con el documento " + x.dni());
         UUID id = UUID.randomUUID();
         insertar(id, x);
         bitacora.registrar("CREAR", "alumno", id, "Registró al alumno " + nombre(x), null, foto(id));
@@ -109,7 +110,7 @@ public class AlumnoService {
         Map<String, Object> before = foto(id);
         Datos x = validar(d);
         if (idPorDni(x.dni()).filter(other -> !other.equals(id)).isPresent())
-            throw ApiException.conflict("Otro alumno ya tiene el DNI " + x.dni());
+            throw ApiException.conflict("Otro alumno ya tiene el documento " + x.dni());
         actualizar(id, x, before);
         bitacora.registrar("EDITAR", "alumno", id, "Editó al alumno " + nombre(x), before, foto(id));
     }
@@ -134,19 +135,19 @@ public class AlumnoService {
 
     Map<String, Object> foto(UUID id) {
         return db.require("""
-                SELECT s.dni, s.nombres, s.apellidos, s.carrera, s.condicion, a.nombre AS aula, s.telefono, s.estado,
+                SELECT s.tipo_documento, s.dni, s.nombres, s.apellidos, s.carrera, s.condicion, a.nombre AS aula, s.telefono, s.estado,
                        s.fecha_alta, s.mensualidad, s.dia_pago, s.cobro_desde, s.aula_id, s.activo_desde, s.retirado_en
                   FROM alumno s JOIN aula a ON a.id = s.aula_id WHERE s.id = :id
                 """, Db.p("id", id), "Alumno no encontrado");
     }
 
     private static String nombre(Datos d) {
-        return d.apellidos() + ", " + d.nombres() + " (DNI " + d.dni() + ")";
+        return d.apellidos() + ", " + d.nombres() + " (" + d.tipoDocumento() + " " + d.dni() + ")";
     }
 
     /** Normaliza y valida; la usan el formulario y la importación. */
     Datos validar(Datos d) {
-        String dni = Documento.validar(d.dni()).numero();
+        Documento.Valor documento = Documento.validar(d.tipoDocumento(), d.dni());
         String nombres = AulaService.texto(d.nombres(), 100, "Faltan los nombres");
         String apellidos = AulaService.texto(d.apellidos(), 100, "Faltan los apellidos");
         String carrera = Texto.limpio(d.carrera());
@@ -167,8 +168,8 @@ public class AlumnoService {
         LocalDate alta = d.fechaAlta() == null ? reloj.hoy() : d.fechaAlta();
         if (alta.isAfter(reloj.hoy().plusYears(1)) || alta.getYear() < 2000) throw ApiException.bad("La fecha de alta no es válida");
         if (d.cobroDesde() != null && d.cobroDesde().getYear() < 2000) throw ApiException.bad("La fecha de inicio de cobro no es válida");
-        return new Datos(dni, nombres, apellidos, carrera, condicion, d.aulaId(), telefono, estado, alta,
-                d.mensualidad(), d.diaPago(), d.cobroDesde());
+        return new Datos(documento.tipo(), documento.numero(), nombres, apellidos, carrera, condicion, d.aulaId(), telefono,
+                estado, alta, d.mensualidad(), d.diaPago(), d.cobroDesde());
     }
 
     void insertar(UUID id, Datos x) {
@@ -176,9 +177,9 @@ public class AlumnoService {
         p.put("activo", "ACTIVA".equals(x.estado()) ? x.fechaAlta() : null);
         p.put("retirado", "RETIRADA".equals(x.estado()) ? reloj.hoy() : null);
         db.run("""
-                INSERT INTO alumno (id, dni, nombres, apellidos, carrera, condicion, aula_id, telefono, estado, fecha_alta,
-                                    activo_desde, retirado_en, mensualidad, dia_pago, cobro_desde)
-                VALUES (:id, :dni, :nombres, :apellidos, :carrera, :condicion, :aula, :telefono, :estado, :alta,
+                INSERT INTO alumno (id, tipo_documento, dni, nombres, apellidos, carrera, condicion, aula_id, telefono, estado,
+                                    fecha_alta, activo_desde, retirado_en, mensualidad, dia_pago, cobro_desde)
+                VALUES (:id, :tipo, :dni, :nombres, :apellidos, :carrera, :condicion, :aula, :telefono, :estado, :alta,
                         :activo, :retirado, :mensualidad, :dia, :cobro)
                 """, p);
         db.run("INSERT INTO alumno_aula (alumno_id, aula_id, desde) VALUES (:id, :aula, :alta)", p);
@@ -205,7 +206,7 @@ public class AlumnoService {
         p.put("activo", activo);
         p.put("retirado", retirado);
         db.run("""
-                UPDATE alumno SET dni = :dni, nombres = :nombres, apellidos = :apellidos, carrera = :carrera,
+                UPDATE alumno SET tipo_documento = :tipo, dni = :dni, nombres = :nombres, apellidos = :apellidos, carrera = :carrera,
                        condicion = :condicion, aula_id = :aula, telefono = :telefono, estado = :estado, fecha_alta = :alta,
                        activo_desde = :activo, retirado_en = :retirado, mensualidad = :mensualidad, dia_pago = :dia,
                        cobro_desde = :cobro
@@ -229,7 +230,7 @@ public class AlumnoService {
     }
 
     private static Map<String, Object> parametros(UUID id, Datos x) {
-        return Db.p("id", id, "dni", x.dni(), "nombres", x.nombres(), "apellidos", x.apellidos(), "carrera", x.carrera(),
+        return Db.p("id", id, "tipo", x.tipoDocumento(), "dni", x.dni(), "nombres", x.nombres(), "apellidos", x.apellidos(), "carrera", x.carrera(),
                 "condicion", x.condicion(), "aula", x.aulaId(), "telefono", x.telefono(), "estado", x.estado(),
                 "alta", x.fechaAlta(), "mensualidad", x.mensualidad(), "dia", x.diaPago(), "cobro", x.cobroDesde());
     }

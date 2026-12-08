@@ -8,5 +8,6 @@ RUN npm run build
 
 FROM nginx:1.27-alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY seguridad.inc /etc/nginx/conf.d/seguridad.inc
 COPY --from=build /web/dist/frontend/browser /usr/share/nginx/html
 EXPOSE 80

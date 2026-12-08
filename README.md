@@ -1,7 +1,7 @@
 # Intranet Futuro (SIGA)
 
 Intranet de la Academia Preuniversitaria Futuro: asistencia por DNI, mataderos, alumnos, pagos y registro de actividad.
-Angular 22 + Spring Boot 4.1.2 (Java 21) + PostgreSQL. La intranet y la API se sirven desde un solo servidor.
+Angular 22 + Spring Boot 4.1.2 (Java 21) + PostgreSQL. nginx sirve la intranet y reenvía `/api` al backend; cada parte va en su contenedor.
 
 ## Arrancar
 

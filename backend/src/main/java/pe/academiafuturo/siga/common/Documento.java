@@ -3,7 +3,7 @@ package pe.academiafuturo.siga.common;
 import java.util.Locale;
 
 /**
- * Documento de identidad del alumno. El tipo se deduce del formato:
+ * Documento de identidad del alumno. El tipo lo elige quien registra; por defecto es DNI.
  * DNI = 8 dígitos, carné de extranjería (CE) = 9 dígitos, pasaporte = 6 a 12 letras o números.
  * El número es único en toda la tabla de alumnos, así que el marcado no necesita elegir tipo.
  */
@@ -14,14 +14,27 @@ public final class Documento {
     private Documento() {
     }
 
-    /** Normaliza (sin espacios, mayúsculas) y valida. Lanza error si el formato no corresponde a ningún documento. */
-    public static Valor validar(String raw) {
+    /** Tipo normalizado: vacío = DNI; acepta también «carné de extranjería». Lanza error si no se reconoce. */
+    public static String tipo(String raw) {
+        return switch (Texto.clave(raw)) {
+            case "", "dni" -> "DNI";
+            case "ce", "carne de extranjeria", "carnet de extranjeria" -> "CE";
+            case "pasaporte" -> "PASAPORTE";
+            default -> throw ApiException.bad("El tipo de documento debe ser DNI, CE o pasaporte");
+        };
+    }
+
+    /** Normaliza (sin espacios, mayúsculas) y valida el número según su tipo. */
+    public static Valor validar(String tipoRaw, String raw) {
+        String tipo = tipo(tipoRaw);
         String numero = normalizar(raw);
-        if (numero.matches("[0-9]{8}")) return new Valor("DNI", numero);
-        if (numero.matches("[0-9]{9}")) return new Valor("CE", numero);
-        if (numero.matches("[A-Z0-9]{6,12}")) return new Valor("PASAPORTE", numero);
-        throw ApiException.bad("El documento debe ser un DNI de 8 dígitos, un carné de extranjería de 9 dígitos "
-                + "o un pasaporte de 6 a 12 letras o números");
+        String error = switch (tipo) {
+            case "DNI" -> numero.matches("[0-9]{8}") ? null : "El DNI debe tener 8 dígitos";
+            case "CE" -> numero.matches("[0-9]{9}") ? null : "El carné de extranjería debe tener 9 dígitos";
+            default -> numero.matches("[A-Z0-9]{6,12}") ? null : "El pasaporte debe tener de 6 a 12 letras o números";
+        };
+        if (error != null) throw ApiException.bad(error);
+        return new Valor(tipo, numero);
     }
 
     /** Para buscar en el marcado: devuelve el número normalizado o null si no tiene formato de documento. */

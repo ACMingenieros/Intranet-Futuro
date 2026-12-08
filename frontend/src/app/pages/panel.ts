@@ -12,7 +12,7 @@ interface PanelState {
   ahora: string; fecha: string; aulas: { id: string; nombre: string; horaEntrada: string; toleranciaMin: number }[]; alumnos: PanelStudent[];
 }
 interface MarkResult {
-  resultado: 'ASISTIO' | 'TARDANZA' | 'YA_MARCADO' | 'NO_ENCONTRADO' | 'OTRA_AULA' | 'NO_ACTIVO' | 'ERROR';
+  resultado: 'ASISTIO' | 'TARDANZA' | 'YA_MARCADO' | 'NO_ENCONTRADO' | 'NO_ACTIVO' | 'ERROR';
   nombre: string | null; estado: string | null; fecha: string; hora: string; aula: string | null; alumnoId?: string | null; mensaje?: string;
 }
 export const RESULT_MS = 4000;
@@ -198,19 +198,18 @@ export class PanelPage implements OnDestroy {
   }
 
   kind(m: MarkResult): string {
-    return { ASISTIO: 'ok', TARDANZA: 'late', YA_MARCADO: 'repeated', NO_ENCONTRADO: 'unknown', OTRA_AULA: 'blocked', NO_ACTIVO: 'blocked', ERROR: 'unknown' }[m.resultado];
+    return { ASISTIO: 'ok', TARDANZA: 'late', YA_MARCADO: 'repeated', NO_ENCONTRADO: 'unknown', NO_ACTIVO: 'blocked', ERROR: 'unknown' }[m.resultado];
   }
   symbol(m: MarkResult): string { return m.resultado === 'ASISTIO' ? '✓' : m.resultado === 'TARDANZA' || m.resultado === 'YA_MARCADO' ? '!' : '✕'; }
   heading(m: MarkResult): string {
     return { ASISTIO: 'Asistido', TARDANZA: 'Tardanza', YA_MARCADO: 'Ya habías marcado', NO_ENCONTRADO: 'Documento no registrado',
-      OTRA_AULA: 'Otra aula', NO_ACTIVO: 'No se registró', ERROR: 'No se guardó' }[m.resultado];
+      NO_ACTIVO: 'No se registró', ERROR: 'No se guardó' }[m.resultado];
   }
   detail(m: MarkResult): string {
     switch (m.resultado) {
       case 'ASISTIO': case 'TARDANZA': return m.aula ?? '';
       case 'YA_MARCADO': return `Quedaste como ${m.estado === 'TARDANZA' ? 'tardanza' : 'asistido'}. Se mantiene la primera marca.`;
       case 'NO_ENCONTRADO': return 'Revisa el número o avisa al auxiliar.';
-      case 'OTRA_AULA': return 'Ese DNI no pertenece a las aulas de este panel. Avisa al auxiliar.';
       case 'NO_ACTIVO': return 'Tu matrícula no está activa. Avisa al auxiliar.';
       default: return `Tu asistencia NO quedó registrada. ${m.mensaje ?? ''}`;
     }

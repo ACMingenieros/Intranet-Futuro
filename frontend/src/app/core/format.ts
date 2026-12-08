@@ -7,6 +7,12 @@ export const CAREERS = [
   'Obstetricia', 'Psicología', 'Turismo', 'Veterinaria', 'Otros',
 ];
 export const CONDITIONS = ['CPU', 'Pre', 'Colegiales'];
+/** Tipos de documento: etiqueta y formato que exige el backend. */
+export const DOCUMENT_TYPES = {
+  DNI: { label: 'DNI', max: 8, pattern: '[0-9]{8}', numeric: true, hint: '8 dígitos' },
+  CE: { label: 'Carné de extranjería', max: 9, pattern: '[0-9]{9}', numeric: true, hint: '9 dígitos' },
+  PASAPORTE: { label: 'Pasaporte', max: 12, pattern: '[A-Za-z0-9]{6,12}', numeric: false, hint: '6 a 12 letras o números' },
+} as const;
 export const PAYMENT_METHODS = ['Efectivo', 'Yape', 'Plin', 'Transferencia', 'Tarjeta'];
 export const RELATIONSHIPS = ['Madre', 'Padre', 'Tutor', 'Hermano(a)', 'Tío(a)', 'Abuelo(a)', 'Otro'];
 

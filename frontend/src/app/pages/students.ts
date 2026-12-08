@@ -29,7 +29,7 @@ const PAGE = 100;
       <label class="field">Estado<select name="estado" [ngModel]="state()" (ngModelChange)="state.set($event)"><option value="">Todos</option><option value="ACTIVA">Activa</option><option value="PENDIENTE">Pendiente</option><option value="RETIRADA">Retirada</option></select></label>
     </div>
     <section class="surface"><div class="table-wrap"><table>
-      <thead><tr><th>Alumno</th><th>DNI</th><th>Aula</th><th>Condición</th><th>Carrera</th><th>Teléfono</th><th>Estado</th></tr></thead>
+      <thead><tr><th>Alumno</th><th>Documento</th><th>Aula</th><th>Condición</th><th>Carrera</th><th>Teléfono</th><th>Estado</th></tr></thead>
       <tbody>
         @for (s of filtered().slice(0, limit()); track s.id) {
           <tr><td><a [routerLink]="['/alumnos', s.id]">{{ s.apellidos }}, {{ s.nombres }}</a></td><td>{{ s.dni }}</td><td>{{ s.aula }}</td><td>{{ s.condicion }}</td><td>{{ s.carrera ?? '—' }}</td><td>{{ s.telefono ?? '—' }}</td><td><app-status [value]="s.estado" /></td></tr>
