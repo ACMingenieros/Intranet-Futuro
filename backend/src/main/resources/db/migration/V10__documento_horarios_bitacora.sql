@@ -4,13 +4,13 @@
 -- Documento: el número es único en toda la tabla (sin importar el tipo) y el tipo se deduce del formato.
 ALTER TABLE alumno DROP CONSTRAINT alumno_dni_check;
 ALTER TABLE alumno ALTER COLUMN dni TYPE VARCHAR(12);
+ALTER TABLE alumno ADD COLUMN tipo_documento VARCHAR(10) NOT NULL DEFAULT 'DNI'
+    CHECK (tipo_documento IN ('DNI', 'CE', 'PASAPORTE'));
 ALTER TABLE alumno ADD CONSTRAINT ck_alumno_documento CHECK (
        (tipo_documento = 'DNI' AND dni ~ '^[0-9]{8}$')
     OR (tipo_documento = 'CE' AND dni ~ '^[0-9]{9}$')
     OR (tipo_documento = 'PASAPORTE' AND dni ~ '^[A-Z0-9]{6,12}$'));
 
-ALTER TABLE alumno ADD COLUMN tipo_documento VARCHAR(10) NOT NULL DEFAULT 'DNI'
-    CHECK (tipo_documento IN ('DNI', 'CE', 'PASAPORTE'));
 
 CREATE FUNCTION alumno_documento_tipo() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
