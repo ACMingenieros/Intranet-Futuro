@@ -25,7 +25,8 @@ El sistema obliga a cambiarla. No compartas `.env`.
 1. **Configuración**: nombre de la academia. Si quieres explorar, «Cargar datos de ejemplo» (solo con el sistema vacío) y después «Quitar».
 2. **Aulas y ciclos**: el nombre del aula dice turno y local. Define hora de entrada y tolerancia: con eso se decide la tardanza.
 3. **Estudiantes**: registra o importa desde Excel.
-4. **Usuarios**: crea director, secretaría y auxiliares. A cada auxiliar asígnale sus aulas.
+4. **Roles y permisos**: crea los roles que necesites (por ejemplo director, secretaría, auxiliar). Luego, en **Usuarios**, crea a cada persona con su rol; si el rol no trabaja con todas las aulas, asígnale las suyas. Detalle en `docs/roles-y-permisos.md`.
+   Cada estudiante registrado recibe su acceso al portal (usuario = su documento); la contraseña temporal se muestra una sola vez.
 5. **Pagos > Configuración**: monto y día de pago. Con monto 0 no se generan cuotas.
 6. El auxiliar entra con su usuario, abre **Marcar asistencia** y deja la pantalla a la vista. Para cerrarla se pide su contraseña.
 
@@ -74,7 +75,7 @@ Después se sube a `origin/Marcos`. No se commitean `.env`, respaldos ni claves.
 - Servidor: `backend/`, con las variables `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`, `JWT_SECRET` y `BOOTSTRAP_ADMIN_PASSWORD`; `mvnw spring-boot:run`.
 - Interfaz: `frontend/`, `npm ci` y `npm start` (http://localhost:4200, redirige `/api` al puerto 8080). Pruebas: `npm test`.
 - Pruebas de la API: **pendiente.** La suite `pruebas/api_test.py` se quitó del repositorio y no tiene reemplazo todavía.
-- Reglas del negocio y permisos: `docs/intranet-academia.md`.
+- Reglas del negocio: `docs/intranet-academia.md`. Roles, permisos y portal del estudiante: `docs/roles-y-permisos.md`.
 
 ## Si se pierde la contraseña del superadministrador
 

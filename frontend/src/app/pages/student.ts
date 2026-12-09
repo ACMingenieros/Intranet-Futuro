@@ -2,8 +2,8 @@ import { Component, effect, inject, input, signal, untracked } from '@angular/co
 import { Router, RouterLink } from '@angular/router';
 import { Api, errorText } from '../core/api';
 import { Auth } from '../core/auth';
-import { fecha, money, num } from '../core/format';
-import { Student } from '../core/models';
+import { fecha, fechaHora, money, num } from '../core/format';
+import { Student, StudentAccess } from '../core/models';
 import { Ui } from '../core/ui';
 import { Status } from '../shared/status';
 import { StudentForm } from '../shared/student-form';
@@ -15,6 +15,7 @@ interface Record_ {
   mataderos?: { id: string; fecha: string; titulo: string; estado: string; respuestas: string; nota: number | null; maximo: number }[];
   apoderados?: { id: string; nombres: string; apellidos: string; telefono: string | null; parentesco: string }[];
   cargos?: { id: string; concepto: string; vence: string; monto: number; pagado: number; anulado: boolean }[];
+  acceso?: { usuario: string; activo: boolean; debeCambiarClave: boolean; ultimoIngreso: string | null } | null;
 }
 type Tab = 'asistencia' | 'mataderos' | 'apoderados' | 'pagos';
 
@@ -25,7 +26,10 @@ type Tab = 'asistencia' | 'mataderos' | 'apoderados' | 'pagos';
     <p><a routerLink="/alumnos">‹ Volver a estudiantes</a></p>
     @if (data(); as d) {
       <div class="page-title"><div><h1>{{ d.alumno.apellidos }}, {{ d.alumno.nombres }}</h1><p>{{ d.alumno.tipoDocumento === 'PASAPORTE' ? 'Pasaporte' : d.alumno.tipoDocumento }} {{ d.alumno.dni }} · {{ d.alumno.aula }}</p></div>
-        @if (auth.can('ALUMNOS_GESTIONAR')) { <div class="title-actions"><button type="button" class="btn" (click)="remove(d.alumno)">Eliminar</button><button type="button" class="btn btn-primary" (click)="editing.set(true)">Editar</button></div> }
+        <div class="title-actions">
+          @if (auth.can('ALUMNOS_ELIMINAR')) { <button type="button" class="btn" (click)="remove(d.alumno)">Eliminar</button> }
+          @if (auth.can('ALUMNOS_GESTIONAR')) { <button type="button" class="btn btn-primary" (click)="editing.set(true)">Editar</button> }
+        </div>
       </div>
       <dl class="facts surface padded">
         <div><dt>Estado</dt><dd><app-status [value]="d.alumno.estado" /></dd></div>
@@ -33,6 +37,13 @@ type Tab = 'asistencia' | 'mataderos' | 'apoderados' | 'pagos';
         <div><dt>Carrera</dt><dd>{{ d.alumno.carrera ?? '—' }}</dd></div>
         <div><dt>Teléfono</dt><dd>{{ d.alumno.telefono ?? '—' }}</dd></div>
         <div><dt>Fecha de alta</dt><dd>{{ date(d.alumno.fechaAlta) }}</dd></div>
+        @if (d.acceso !== undefined) {
+          <div><dt>Portal del estudiante</dt><dd>
+            @if (d.acceso) { Usuario <span class="mono">{{ d.acceso.usuario }}</span> · {{ d.acceso.debeCambiarClave ? 'aún no entra' : 'último ingreso ' + dateTime(d.acceso.ultimoIngreso) }} }
+            @else { Sin acceso }
+            @if (auth.can('ALUMNOS_ACCESO')) { <button type="button" class="btn" (click)="access(d)">{{ d.acceso ? 'Nueva contraseña' : 'Crear acceso' }}</button> }
+          </dd></div>
+        }
         @if (d.alumno.mensualidad !== undefined) { <div><dt>Mensualidad</dt><dd>{{ d.alumno.mensualidad === null ? 'General' : cash(d.alumno.mensualidad) }} · día {{ d.alumno.diaPago ?? 'general' }}</dd></div> }
       </dl>
       <div class="tabs" role="tablist">
@@ -90,6 +101,7 @@ export class StudentPage {
   readonly tab = signal<Tab>('asistencia');
   readonly editing = signal(false);
   readonly date = fecha;
+  readonly dateTime = fechaHora;
   readonly cash = money;
   readonly n = num;
 
@@ -97,6 +109,13 @@ export class StudentPage {
   async load(): Promise<void> {
     try { this.data.set(await this.api.get<Record_>('/alumnos/' + this.id())); this.error.set(''); }
     catch (e) { this.error.set(errorText(e)); }
+  }
+  async access(d: Record_): Promise<void> {
+    if (d.acceso && await this.ui.ask('Nueva contraseña del portal', `Se generará una contraseña temporal nueva para ${d.alumno.nombres} y se cerrarán sus sesiones abiertas.`, { label: 'Generar' }) === null) return;
+    await this.ui.run(async () => {
+      this.ui.accesses.set([await this.api.post<StudentAccess>(`/alumnos/${d.alumno.id}/acceso`)]);
+      await this.load();
+    });
   }
   async remove(student: Student): Promise<void> {
     if (await this.ui.ask('Eliminar estudiante', `Se eliminará a ${student.apellidos}, ${student.nombres}. Solo es posible si no tiene asistencias, notas ni pagos.`, { label: 'Eliminar', danger: true }) === null) return;

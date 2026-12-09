@@ -110,12 +110,13 @@ public class ImportacionAlumnoService {
         }
         int created = 0;
         int updated = 0;
+        List<CuentaAlumnoService.Acceso> accesos = new ArrayList<>();
         if (confirm) {
             if (errors > 0) throw ApiException.bad("Corrige las " + errors + " filas con error antes de importar");
             for (Pending item : pending) {
                 if (item.id() == null) {
                     UUID id = UUID.randomUUID();
-                    alumnos.insertar(id, item.data());
+                    accesos.add(alumnos.insertarConAcceso(id, item.data()));
                     bitacora.registrar("IMPORTAR", "alumno", id, "Registró por importación al alumno DNI " + item.data().dni(),
                             null, alumnos.foto(id));
                     created++;
@@ -129,7 +130,8 @@ public class ImportacionAlumnoService {
             bitacora.registrar("IMPORTAR", "alumno", null,
                     "Importación de alumnos: " + created + " nuevos y " + updated + " actualizados");
         }
-        return Map.of("titulos", header, "filas", rows, "errores", errors, "creados", created, "actualizados", updated);
+        return Map.of("titulos", header, "filas", rows, "errores", errors, "creados", created, "actualizados", updated,
+                "accesos", accesos);
     }
 
     private static boolean same(AlumnoService.Datos d, Map<String, Object> b) {

@@ -58,7 +58,11 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/api/auth/login", "/api/auth/refresh", "/api/auth/logout").permitAll()
-                        .requestMatchers("/api/**").authenticated()
+                        // Perfil y cambio de contraseña: cualquier sesión válida, también con clave temporal.
+                        .requestMatchers("/api/auth/**").authenticated()
+                        // Cuenta de alumno: solo su portal. Cuenta del personal: todo lo demás (y luego su permiso).
+                        .requestMatchers("/api/portal/**").hasAuthority("ALUMNO")
+                        .requestMatchers("/api/**").hasAuthority("PERSONAL")
                         // La interfaz la sirve nginx: el backend solo atiende /api.
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> jwt.jwtAuthenticationConverter(sesiones)))

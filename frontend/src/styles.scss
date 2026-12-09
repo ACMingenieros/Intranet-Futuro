@@ -417,3 +417,18 @@ table.compact td.row-actions { min-width: 12.5rem; }
 .kiosk-header .kiosk-exit { justify-self: end; }
 .kiosk-header .kiosk-brand { justify-self: start; }
 .roster-counts .tag { font-size: 1.1rem; padding: .45rem .9rem; }
+/* Portal del estudiante: misma identidad que el SIGA, sin menú lateral. */
+.portal { min-height: 100dvh; }
+.portal-header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; padding: .75rem clamp(1rem, 4vw, 2.5rem); color: #fff5ef; background: linear-gradient(165deg, #b3381c 0%, #9f2915 56%, #842111 100%); box-shadow: 0 2px 12px #48200d24; }
+.portal-brand { display: flex; align-items: center; gap: .7rem; }
+.portal-brand img { width: 2.5rem; height: 2.5rem; object-fit: contain; }
+.portal-brand strong, .portal-brand span { display: block; }
+.portal-brand strong { color: #fff; font-size: .95rem; }
+.portal-brand span { color: #ffe0cd; font-size: .72rem; }
+.portal-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+.portal-page { max-width: 72rem; margin: 0 auto; }
+.permission-group .check { align-items: flex-start; }
+.permission-group .check input { margin-top: .3rem; }
+.permission-extra summary { cursor: pointer; font-size: .84rem; font-weight: 600; padding: .35rem 0; }
+.permission-extra[open] summary { margin-bottom: .5rem; }
+@media (max-width: 760px) { .portal .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

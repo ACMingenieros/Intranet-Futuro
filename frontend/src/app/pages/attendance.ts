@@ -27,7 +27,7 @@ import { Status } from '../shared/status';
         <label class="field">Desde<input type="date" name="desde" [(ngModel)]="from" (change)="load()" /></label>
         <label class="field">Hasta<input type="date" name="hasta" [(ngModel)]="to" (change)="load()" /></label>
       }
-      <label class="field">Aula<select name="aula" [(ngModel)]="room" (change)="load()"><option value="">{{ auth.me()?.rol === 'AUXILIAR' ? 'Mis aulas' : 'Todas' }}</option>@for (r of rooms(); track r.id) { <option [value]="r.id">{{ r.nombre }}</option> }</select></label>
+      <label class="field">Aula<select name="aula" [(ngModel)]="room" (change)="load()"><option value="">{{ auth.can('TODAS_LAS_AULAS') ? 'Todas' : 'Mis aulas' }}</option>@for (r of rooms(); track r.id) { <option [value]="r.id">{{ r.nombre }}</option> }</select></label>
       <label class="field">Buscar<input type="search" name="q" [ngModel]="query()" (ngModelChange)="query.set($event)" placeholder="Nombre o DNI" /></label>
       @if (view() === 'dia') { <label class="field">Estado<select name="estado" [ngModel]="state()" (ngModelChange)="state.set($event)"><option value="">Todos</option><option value="ASISTIO">Asistido</option><option value="TARDANZA">Tardanza</option><option value="FALTA">Falta</option><option value="JUSTIFICADA">Justificada</option><option value="SIN_MARCA">Sin marca</option></select></label> }
     </div>

@@ -2,11 +2,12 @@ import { Component, inject, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Api, errorText } from '../core/api';
 import { parseTable } from '../core/format';
+import { StudentAccess } from '../core/models';
 import { Ui } from '../core/ui';
 import { Modal } from './modal';
 
 interface Checked { fila: number; celdas: string[]; dni: string; accion: 'NUEVO' | 'ACTUALIZA' | 'SIN_CAMBIOS' | 'ERROR'; errores: string[]; }
-interface Review { titulos: string[]; filas: Checked[]; errores: number; creados: number; actualizados: number; }
+interface Review { titulos: string[]; filas: Checked[]; errores: number; creados: number; actualizados: number; accesos?: StudentAccess[]; }
 const ACTIONS = { NUEVO: 'Nuevo', ACTUALIZA: 'Actualiza', SIN_CAMBIOS: 'Sin cambios', ERROR: 'Error' };
 const SHOWN = 300;
 
@@ -124,6 +125,7 @@ export class StudentImport {
     try {
       const done = await this.api.post<Review>('/importar/alumnos', { filas: this.table, confirmar: true });
       this.ui.notify(`Importación lista: ${done.creados} nuevos y ${done.actualizados} actualizados`);
+      if (done.accesos?.length) this.ui.accesses.set(done.accesos);
       this.ui.paymentsChanged.update(n => n + 1);
       this.imported.emit();
     } catch (e) {

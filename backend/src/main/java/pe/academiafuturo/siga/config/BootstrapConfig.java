@@ -18,12 +18,13 @@ public class BootstrapConfig {
                                         @Value("${siga.bootstrap.login}") String login,
                                         @Value("${siga.bootstrap.password}") String password) {
         return args -> {
-            if (db.count("SELECT count(*) FROM usuario WHERE rol = 'SUPERADMIN' AND activo", Db.p()) > 0) return;
+            if (db.count("SELECT count(*) FROM usuario u JOIN rol r ON r.id = u.rol_id WHERE r.superadmin AND u.activo",
+                    Db.p()) > 0) return;
             String normalized = login.trim().toLowerCase();
             UUID id = UUID.randomUUID();
             db.run("""
-                    INSERT INTO usuario (id, login, nombre, password_hash, rol, activo, debe_cambiar_clave)
-                    VALUES (:id, :login, 'Superadministrador', :hash, 'SUPERADMIN', TRUE, TRUE)
+                    INSERT INTO usuario (id, login, nombre, password_hash, rol_id, tipo, activo, debe_cambiar_clave)
+                    VALUES (:id, :login, 'Superadministrador', :hash, (SELECT id FROM rol WHERE superadmin), 'PERSONAL', TRUE, TRUE)
                     """, Db.p("id", id, "login", normalized, "hash", claves.cifrar(password)));
             bitacora.registrar("CREAR", "usuario", id, "Se creó el superadministrador inicial " + normalized);
             LoggerFactory.getLogger(BootstrapConfig.class).info("Superadministrador inicial creado: {}", normalized);

@@ -51,7 +51,10 @@ public class AuthService {
         String key = "login|" + name;
         intentos.verificar(key);
         Map<String, Object> user = db.one(
-                "SELECT id, login, rol, activo, password_hash AS hash FROM usuario WHERE lower(login) = :login",
+                """
+                SELECT u.id, u.login, coalesce(r.nombre, 'Alumno') AS rol, u.activo, u.password_hash AS hash
+                  FROM usuario u LEFT JOIN rol r ON r.id = u.rol_id WHERE lower(u.login) = :login
+                """,
                 Db.p("login", name)).orElse(null);
         // Se compara siempre contra un hash para no revelar qué usuarios existen.
         boolean ok = claves.coincide(clave, user == null ? hashSenuelo : (String) user.get("hash"));
@@ -107,7 +110,8 @@ public class AuthService {
     @Transactional
     public void salir(String token) {
         db.one("""
-                SELECT s.id, u.id AS uid, u.login, u.rol FROM sesion_renovacion s JOIN usuario u ON u.id = s.usuario_id
+                SELECT s.id, u.id AS uid, u.login, coalesce(r.nombre, 'Alumno') AS rol
+                  FROM sesion_renovacion s JOIN usuario u ON u.id = s.usuario_id LEFT JOIN rol r ON r.id = u.rol_id
                  WHERE s.token_hash = :hash AND s.revocado_en IS NULL
                 """, Db.p("hash", hash(token))).ifPresent(s -> {
             db.run("UPDATE sesion_renovacion SET revocado_en = now() WHERE id = :id", Db.p("id", s.get("id")));
@@ -124,10 +128,20 @@ public class AuthService {
                 """, Db.p("id", user.id()));
         Map<String, Object> academy = db.require("SELECT nombre_academia AS nombre FROM ajustes WHERE id = 1",
                 Db.p(), "Faltan los ajustes");
-        return Map.of("id", user.id(), "login", user.login(), "nombre", user.nombre(), "rol", user.rol().name(),
-                "permisos", user.permisos().stream().map(Enum::name).sorted().toList(),
-                "debeCambiarClave", user.debeCambiarClave(), "enPanel", user.enPanel(), "aulas", aulas,
-                "panelAulas", List.copyOf(user.panelAulas()), "academia", academy.get("nombre"));
+        Map<String, Object> out = new java.util.LinkedHashMap<>();
+        out.put("id", user.id());
+        out.put("login", user.login());
+        out.put("nombre", user.nombre());
+        out.put("tipo", user.esAlumno() ? "ALUMNO" : "PERSONAL");
+        out.put("rol", user.rol());
+        out.put("superadmin", user.superadmin());
+        out.put("permisos", user.permisos().stream().map(Enum::name).sorted().toList());
+        out.put("debeCambiarClave", user.debeCambiarClave());
+        out.put("enPanel", user.enPanel());
+        out.put("aulas", aulas);
+        out.put("panelAulas", List.copyOf(user.panelAulas()));
+        out.put("academia", academy.get("nombre"));
+        return out;
     }
 
     @Transactional
@@ -143,6 +157,8 @@ public class AuthService {
             throw ApiException.bad("La contraseña actual no es correcta");
         }
         if (actual.equals(nueva)) throw ApiException.bad("La contraseña nueva debe ser distinta de la actual");
+        if (nueva != null && nueva.trim().equalsIgnoreCase(user.login()))
+            throw ApiException.bad("La contraseña no puede ser igual a tu usuario ni a tu documento");
         intentos.exito(key);
         db.run("UPDATE usuario SET password_hash = :hash, debe_cambiar_clave = FALSE WHERE id = :id",
                 Db.p("hash", claves.cifrar(nueva), "id", user.id()));

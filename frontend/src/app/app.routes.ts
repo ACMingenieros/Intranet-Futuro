@@ -12,6 +12,7 @@ import { MarkPage } from './pages/mark';
 import { PaymentsPage } from './pages/payments';
 import { ReportsPage } from './pages/reports';
 import { ResultsPage } from './pages/results';
+import { RolesPage } from './pages/roles';
 import { RoomsPage } from './pages/rooms';
 import { SchedulesPage } from './pages/schedules';
 import { SettingsPage } from './pages/settings';
@@ -37,6 +38,7 @@ export const routes: Routes = [
   { path: 'pagos', component: PaymentsPage, title: 'Pagos', canActivate: [needs('PAGOS_VER')] },
   { path: 'reportes', component: ReportsPage, title: 'Reportes', canActivate: [needs('REPORTES')] },
   { path: 'usuarios', component: UsersPage, title: 'Usuarios', canActivate: [needs('USUARIOS')] },
+  { path: 'roles', component: RolesPage, title: 'Roles y permisos', canActivate: [needs('USUARIOS')] },
   { path: 'bitacora', component: AuditPage, title: 'Registro de actividad', canActivate: [needs('BITACORA')] },
   { path: 'configuracion', component: SettingsPage, title: 'Configuración', canActivate: [needs('AJUSTES')] },
   { path: '**', redirectTo: '' },

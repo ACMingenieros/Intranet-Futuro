@@ -27,7 +27,7 @@ public class Auditoria {
                           Object antes, Object despues) {
         UsuarioActual user = Actual.opcional().orElse(null);
         insertar(user == null ? null : user.id(), user == null ? "sistema" : user.login(),
-                user == null ? null : user.rol().name(), accion, entidad, entidadId, descripcion, antes, despues);
+                user == null ? null : user.rol(), accion, entidad, entidadId, descripcion, antes, despues);
     }
 
     /** Para eventos sin sesión autenticada (intentos de ingreso). */

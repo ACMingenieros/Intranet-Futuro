@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.*;
 import pe.academiafuturo.siga.service.AlumnoService;
 import pe.academiafuturo.siga.service.ApoderadoService;
 import pe.academiafuturo.siga.service.AulaService;
+import pe.academiafuturo.siga.service.CuentaAlumnoService;
 import pe.academiafuturo.siga.service.FotoService;
 
 /** Aulas, ciclos, alumnos y apoderados. */
@@ -22,8 +23,11 @@ public class AcademiaController {
     private final AlumnoService alumnos;
     private final ApoderadoService apoderados;
     private final FotoService fotos;
+    private final CuentaAlumnoService cuentas;
 
-    public AcademiaController(AulaService aulas, AlumnoService alumnos, ApoderadoService apoderados, FotoService fotos) {
+    public AcademiaController(AulaService aulas, AlumnoService alumnos, ApoderadoService apoderados, FotoService fotos,
+                              CuentaAlumnoService cuentas) {
+        this.cuentas = cuentas;
         this.fotos = fotos;
         this.aulas = aulas;
         this.alumnos = alumnos;
@@ -115,8 +119,23 @@ public class AcademiaController {
     @PostMapping("/alumnos")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('ALUMNOS_GESTIONAR')")
-    public Map<String, UUID> crearAlumno(@RequestBody AlumnoService.Datos body) {
-        return id(alumnos.crear(body));
+    public Map<String, Object> crearAlumno(@RequestBody AlumnoService.Datos body) {
+        CuentaAlumnoService.Acceso acceso = alumnos.crear(body);
+        return Map.of("id", acceso.alumnoId(), "acceso", acceso);
+    }
+
+    /** Crea o restablece el acceso al portal: devuelve la contraseña temporal una sola vez. */
+    @PostMapping("/alumnos/{alumnoId}/acceso")
+    @PreAuthorize("hasAuthority('ALUMNOS_ACCESO')")
+    public CuentaAlumnoService.Acceso acceso(@PathVariable UUID alumnoId) {
+        return cuentas.generar(alumnoId);
+    }
+
+    /** Accesos para los alumnos que todavía no tienen (registrados antes del portal). */
+    @PostMapping("/alumnos/accesos")
+    @PreAuthorize("hasAuthority('ALUMNOS_ACCESO')")
+    public List<CuentaAlumnoService.Acceso> accesosFaltantes() {
+        return cuentas.generarFaltantes();
     }
 
     @PutMapping("/alumnos/{alumnoId}")
@@ -128,7 +147,7 @@ public class AcademiaController {
 
     @DeleteMapping("/alumnos/{alumnoId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @PreAuthorize("hasAuthority('ALUMNOS_GESTIONAR')")
+    @PreAuthorize("hasAuthority('ALUMNOS_ELIMINAR')")
     public void eliminarAlumno(@PathVariable UUID alumnoId) {
         alumnos.eliminar(alumnoId);
     }

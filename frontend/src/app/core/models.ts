@@ -1,14 +1,15 @@
-export type Role = 'SUPERADMIN' | 'DIRECTOR' | 'SECRETARIA' | 'AUXILIAR';
 export type Permission =
-  | 'USUARIOS' | 'AULAS_VER' | 'AULAS_GESTIONAR' | 'HORARIOS_GESTIONAR' | 'ALUMNOS_VER' | 'ALUMNOS_GESTIONAR' | 'APODERADOS'
+  | 'AULAS_VER' | 'AULAS_GESTIONAR' | 'HORARIOS_GESTIONAR' | 'TODAS_LAS_AULAS'
+  | 'ALUMNOS_VER' | 'ALUMNOS_GESTIONAR' | 'ALUMNOS_ELIMINAR' | 'ALUMNOS_ACCESO' | 'APODERADOS'
   | 'PANEL' | 'PANEL_ACTIVO' | 'ASISTENCIA_VER' | 'ASISTENCIA_CORREGIR' | 'JUSTIFICACION_CREAR' | 'JUSTIFICACION_RESOLVER'
-  | 'MATADERO_VER' | 'MATADERO_GESTIONAR' | 'MATADERO_RESPUESTAS' | 'PAGOS_VER' | 'PAGOS_GESTIONAR'
-  | 'REPORTES' | 'EXPORTAR_TODO' | 'AJUSTES' | 'BITACORA';
+  | 'MATADERO_VER' | 'MATADERO_GESTIONAR' | 'MATADERO_RESPUESTAS'
+  | 'PAGOS_VER' | 'PAGOS_GESTIONAR' | 'PAGOS_ANULAR' | 'PAGOS_CONFIGURAR'
+  | 'REPORTES' | 'EXPORTAR_TODO' | 'USUARIOS' | 'AJUSTES' | 'BITACORA' | 'PORTAL_ALUMNO';
 
 export interface Ref { id: string; nombre: string; }
 export interface Me {
-  id: string; login: string; nombre: string; rol: Role; permisos: Permission[]; debeCambiarClave: boolean;
-  enPanel: boolean; aulas: Ref[]; panelAulas: string[]; academia: string;
+  id: string; login: string; nombre: string; tipo: 'PERSONAL' | 'ALUMNO'; rol: string; superadmin: boolean;
+  permisos: Permission[]; debeCambiarClave: boolean; enPanel: boolean; aulas: Ref[]; panelAulas: string[]; academia: string;
 }
 export interface Room extends Ref {
   cicloId: string | null; ciclo: string | null; horaEntrada: string; toleranciaMin: number; activa: boolean; alumnos: number;
@@ -80,7 +81,7 @@ export interface Debtor {
 export interface Notices { vencidos: Debtor[]; porVencer: Debtor[]; diasAviso: number; }
 export interface PaymentSettings { mensualidad: number; diaPago: number; diasAviso: number; }
 export interface UserRow {
-  id: string; login: string; nombre: string; rol: Role; activo: boolean; debeCambiarClave: boolean;
+  id: string; login: string; nombre: string; rolId: string; rol: string; superadmin: boolean; activo: boolean; debeCambiarClave: boolean;
   ultimoIngreso: string | null; aulaIds: string[]; permisosExtra: string[];
 }
 export interface AuditRow {
@@ -90,3 +91,9 @@ export interface AuditRow {
 export interface AuditPage {
   total: number; porPagina: number; pagina: number; filas: AuditRow[]; usuarios: string[]; acciones: string[]; entidades: string[];
 }
+export interface RoleRow {
+  id: string; nombre: string; descripcion: string | null; superadmin: boolean; usuarios: number; permisos: Permission[];
+}
+export interface PermissionInfo { codigo: Permission; grupo: string; descripcion: string; }
+/** Acceso al portal del alumno: la contraseña temporal solo llega una vez. */
+export interface StudentAccess { alumnoId: string; alumno: string; usuario: string; clave: string; }

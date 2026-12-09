@@ -4,7 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import { Api } from '../core/api';
 import { Auth } from '../core/auth';
 import { CONDITIONS, matches } from '../core/format';
-import { Student } from '../core/models';
+import { Student, StudentAccess } from '../core/models';
 import { Ui } from '../core/ui';
 import { Status } from '../shared/status';
 import { StudentForm } from '../shared/student-form';
@@ -19,6 +19,7 @@ const PAGE = 100;
     <div class="page-title"><div><h1>Estudiantes</h1><p>{{ filtered().length }} de {{ students().length }}</p></div>
       <div class="title-actions">
         @if (auth.can('REPORTES')) { <button type="button" class="btn" (click)="export()">Exportar</button> }
+        @if (auth.can('ALUMNOS_ACCESO')) { <button type="button" class="btn" (click)="missingAccess()" title="Crea el acceso al portal para quienes aún no lo tienen">Accesos pendientes</button> }
         @if (auth.can('ALUMNOS_GESTIONAR')) { <button type="button" class="btn" (click)="importing.set(true)">Importar</button><button type="button" class="btn btn-primary" (click)="creating.set(true)">Nuevo estudiante</button> }
       </div>
     </div>
@@ -71,5 +72,12 @@ export class StudentsPage {
     this.loading.set(false);
   }
   created(id: string): void { this.creating.set(false); void this.router.navigate(['/alumnos', id]); }
+  async missingAccess(): Promise<void> {
+    if (await this.ui.ask('Accesos al portal', 'Se creará el acceso al portal (usuario y contraseña temporal) para cada estudiante no retirado que todavía no lo tenga.', { label: 'Crear accesos' }) === null) return;
+    await this.ui.run(async () => {
+      const list = await this.api.post<StudentAccess[]>('/alumnos/accesos');
+      if (list.length) this.ui.accesses.set(list); else this.ui.notify('Todos los estudiantes ya tienen acceso');
+    });
+  }
   export(): void { void this.ui.run(() => this.api.download('/exportar/alumnos'), 'Archivo descargado'); }
 }

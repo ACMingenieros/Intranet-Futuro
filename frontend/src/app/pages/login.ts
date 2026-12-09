@@ -21,7 +21,7 @@ import { Auth } from '../core/auth';
             @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
             <button type="submit" class="btn btn-primary btn-block" [disabled]="busy()">{{ busy() ? 'Ingresando…' : 'Ingresar' }}</button>
           </form>
-          <p class="login-help">¿Olvidaste tu contraseña? El superadministrador puede restablecerla.</p>
+          <p class="login-help">Estudiantes: tu usuario es tu número de documento. ¿Olvidaste tu contraseña? Pídele una nueva a la academia.</p>
         </div>
       </section>
       <section class="login-visual" aria-hidden="true">

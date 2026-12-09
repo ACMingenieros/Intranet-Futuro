@@ -61,7 +61,7 @@ const PAGE = 100;
                 <td class="row-actions">
                   @if (manage() && c.estado !== 'ANULADO' && c.saldo > 0) { <button type="button" class="btn btn-primary" (click)="openPay(c)">Cobrar</button> }
                   @if (c.pagado > 0 || manage()) { <button type="button" class="btn" (click)="openHistory(c)">Pagos</button> }
-                  @if (manage()) { @if (c.estado !== 'ANULADO') { <button type="button" class="btn" (click)="openEdit(c)">Editar</button><button type="button" class="btn" (click)="void_(c, true)">Anular</button> } @else { <button type="button" class="btn" (click)="void_(c, false)">Restaurar</button> } }
+                  @if (c.estado !== 'ANULADO') { @if (manage()) { <button type="button" class="btn" (click)="openEdit(c)">Editar</button> } @if (canVoid()) { <button type="button" class="btn" (click)="void_(c, true)">Anular</button> } } @else if (canVoid()) { <button type="button" class="btn" (click)="void_(c, false)">Restaurar</button> }
                 </td></tr>
             } @empty { <tr><td colspan="8" class="empty">{{ loading() ? 'Cargando…' : 'No hay cuotas con esos filtros.' }}</td></tr> }
           </tbody>
@@ -72,12 +72,12 @@ const PAGE = 100;
       @case ('ajustes') {
         <section class="surface padded narrow-card">
           <form class="form" (ngSubmit)="saveSettings()">
-            <label class="field">Mensualidad general (S/)<input type="number" name="mensualidad" [(ngModel)]="form.mensualidad" min="0" step="0.01" [disabled]="!manage()" /></label>
-            <label class="field">Día de pago de cada mes<input type="number" name="diaPago" [(ngModel)]="form.diaPago" min="1" max="31" [disabled]="!manage()" /></label>
-            <label class="field">Avisar con estos días de anticipación<input type="number" name="diasAviso" [(ngModel)]="form.diasAviso" min="0" max="60" [disabled]="!manage()" /></label>
+            <label class="field">Mensualidad general (S/)<input type="number" name="mensualidad" [(ngModel)]="form.mensualidad" min="0" step="0.01" [disabled]="!canConfigure()" /></label>
+            <label class="field">Día de pago de cada mes<input type="number" name="diaPago" [(ngModel)]="form.diaPago" min="1" max="31" [disabled]="!canConfigure()" /></label>
+            <label class="field">Avisar con estos días de anticipación<input type="number" name="diasAviso" [(ngModel)]="form.diasAviso" min="0" max="60" [disabled]="!canConfigure()" /></label>
             <p class="hint">Cada alumno puede tener monto y día propios (en su ficha). Las cuotas se generan desde la fecha en que empieza a cobrarse hasta hoy más los días de aviso. Cambiar estos valores no modifica las cuotas ya creadas. En meses cortos, el día 31 pasa al último día.</p>
             @if (formError()) { <p class="form-error" role="alert">{{ formError() }}</p> }
-            @if (manage()) { <div class="form-actions"><button type="submit" class="btn btn-primary">Guardar</button></div> }
+            @if (canConfigure()) { <div class="form-actions"><button type="submit" class="btn btn-primary">Guardar</button></div> }
           </form>
         </section>
       }
@@ -102,7 +102,7 @@ const PAGE = 100;
             @for (p of receipts(); track p.id) {
               <tr [class.muted]="p.anuladoEn"><td>{{ date(p.fecha) }}</td><td>{{ cash(p.monto) }}</td><td>{{ p.medio }}<small class="block">{{ p.referencia }}</small></td><td>{{ p.registradoPor }}<small class="block">{{ dateTime(p.creadoEn) }}</small></td>
                 <td>@if (p.anuladoEn) { Anulado por {{ p.anuladoPor }}<small class="block">{{ p.motivoAnulacion }}</small> } @else { Válido }</td>
-                <td class="row-actions">@if (manage() && !p.anuladoEn) { <button type="button" class="btn" (click)="voidReceipt(p, c)">Anular</button> }</td></tr>
+                <td class="row-actions">@if (canVoid() && !p.anuladoEn) { <button type="button" class="btn" (click)="voidReceipt(p, c)">Anular</button> }</td></tr>
             } @empty { <tr><td colspan="6" class="empty">Sin pagos registrados.</td></tr> }
           </tbody>
         </table></div>
@@ -165,6 +165,8 @@ export class PaymentsPage {
   readonly receipts = signal<Receipt[]>([]);
   readonly creating = signal(false);
   readonly manage = computed(() => this.auth.can('PAGOS_GESTIONAR'));
+  readonly canVoid = computed(() => this.auth.can('PAGOS_ANULAR'));
+  readonly canConfigure = computed(() => this.auth.can('PAGOS_CONFIGURAR'));
   form: PaymentSettings = { mensualidad: 0, diaPago: 5, diasAviso: 5 };
   payment = { monto: 0, fecha: today(), medio: 'Efectivo', referencia: '' };
   charge = { concepto: '', monto: null as number | null, vence: today(), motivo: '' };

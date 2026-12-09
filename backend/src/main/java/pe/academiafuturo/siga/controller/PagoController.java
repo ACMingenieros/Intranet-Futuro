@@ -40,7 +40,7 @@ public class PagoController {
 
     @PutMapping("/ajustes")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @PreAuthorize("hasAuthority('PAGOS_GESTIONAR')")
+    @PreAuthorize("hasAuthority('PAGOS_CONFIGURAR')")
     public void guardarAjustes(@RequestBody PagoService.Ajustes body) {
         pagos.guardarAjustes(body);
         pagos.generar();
@@ -62,7 +62,7 @@ public class PagoController {
 
     @PostMapping("/cargos/{id}/anulacion")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @PreAuthorize("hasAuthority('PAGOS_GESTIONAR')")
+    @PreAuthorize("hasAuthority('PAGOS_ANULAR')")
     public void anular(@PathVariable UUID id, @RequestBody Motivo body) {
         pagos.anularCargo(id, body.anular() == null || body.anular(), body.motivo());
     }
@@ -81,7 +81,7 @@ public class PagoController {
 
     @PostMapping("/recibos/{id}/anulacion")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @PreAuthorize("hasAuthority('PAGOS_GESTIONAR')")
+    @PreAuthorize("hasAuthority('PAGOS_ANULAR')")
     public void anularPago(@PathVariable UUID id, @RequestBody Motivo body) {
         pagos.anularPago(id, body.motivo());
     }

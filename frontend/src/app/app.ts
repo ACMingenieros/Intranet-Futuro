@@ -5,13 +5,15 @@ import { Auth } from './core/auth';
 import { Ui } from './core/ui';
 import { LoginPage } from './pages/login';
 import { PanelPage } from './pages/panel';
+import { PortalPage } from './pages/portal';
+import { AccessList } from './shared/access-list';
 import { Modal } from './shared/modal';
 import { PasswordForm } from './shared/password-form';
 import { Shell } from './shell';
 
 @Component({
   selector: 'app-root',
-  imports: [FormsModule, LoginPage, PanelPage, Shell, Modal, PasswordForm],
+  imports: [FormsModule, LoginPage, PanelPage, PortalPage, Shell, Modal, PasswordForm, AccessList],
   template: `
     @if (!auth.ready()) {
       <main class="loading" role="status">
@@ -30,6 +32,8 @@ import { Shell } from './shell';
               <button type="button" class="btn btn-link" (click)="auth.logout()">Salir</button>
             </section>
           </main>
+        } @else if (me.tipo === 'ALUMNO') {
+          <app-portal />
         } @else if (me.enPanel) {
           <app-panel />
         } @else {
@@ -39,6 +43,7 @@ import { Shell } from './shell';
         <app-login />
       }
     }
+    @if (ui.accesses().length) { <app-access-list /> }
     @if (ui.confirmation(); as ask) {
       <app-modal [title]="ask.title" (closed)="ui.answer(null)">
         <form class="form" (ngSubmit)="accept()">

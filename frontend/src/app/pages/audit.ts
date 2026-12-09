@@ -34,7 +34,7 @@ function pretty(json: string | null): string {
         <thead><tr><th>Fecha y hora</th><th>Usuario</th><th>Acción</th><th>Sobre</th><th>Descripción</th><th></th></tr></thead>
         <tbody>
           @for (r of d.filas; track r.id) {
-            <tr><td class="nowrap">{{ dateTime(r.fecha) }}</td><td>{{ r.usuario }}<small class="block">{{ r.rol ? roles[r.rol] : '' }}</small></td><td><span class="tag">{{ r.accion }}</span></td><td>{{ r.entidad }}</td><td class="wrap">{{ r.descripcion }}</td>
+            <tr><td class="nowrap">{{ dateTime(r.fecha) }}</td><td>{{ r.usuario }}<small class="block">{{ r.rol ? roles[r.rol] ?? r.rol : '' }}</small></td><td><span class="tag">{{ r.accion }}</span></td><td>{{ r.entidad }}</td><td class="wrap">{{ r.descripcion }}</td>
               <td class="row-actions"><button type="button" class="btn" (click)="detail.set(r)">Ver detalle</button></td></tr>
           } @empty { <tr><td colspan="6" class="empty">Sin movimientos con esos filtros.</td></tr> }
         </tbody>

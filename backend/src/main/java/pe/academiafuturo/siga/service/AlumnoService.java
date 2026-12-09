@@ -16,11 +16,13 @@ public class AlumnoService {
     private final Db db;
     private final Reloj reloj;
     private final Auditoria bitacora;
+    private final CuentaAlumnoService cuentas;
 
-    public AlumnoService(Db db, Reloj reloj, Auditoria bitacora) {
+    public AlumnoService(Db db, Reloj reloj, Auditoria bitacora, CuentaAlumnoService cuentas) {
         this.db = db;
         this.reloj = reloj;
         this.bitacora = bitacora;
+        this.cuentas = cuentas;
     }
 
     /** tipoDocumento vacío = DNI. */
@@ -70,7 +72,7 @@ public class AlumnoService {
                 "SELECT fecha, motivo, estado FROM justificacion WHERE alumno_id = :id ORDER BY fecha DESC LIMIT 30",
                 Db.p("id", id)));
         if (user.puede(Permiso.MATADERO_VER)) {
-            // El auxiliar solo ve notas de mataderos cerrados.
+            // Quien no gestiona mataderos solo ve notas de mataderos cerrados.
             out.put("mataderos", db.list("""
                     SELECT m.id, m.fecha, m.titulo, m.estado, h.respuestas,
                            CASE WHEN m.estado = 'CERRADO' OR NOT :aux THEN v.nota END AS nota,
@@ -79,7 +81,7 @@ public class AlumnoService {
                       JOIN matadero m ON m.id = h.matadero_id
                       JOIN v_nota v ON v.matadero_id = h.matadero_id AND v.alumno_id = h.alumno_id
                      WHERE h.alumno_id = :id ORDER BY m.fecha DESC LIMIT 60
-                    """, Db.p("id", id, "aux", !user.todasLasAulas())));
+                    """, Db.p("id", id, "aux", !user.puede(Permiso.MATADERO_GESTIONAR))));
         }
         if (user.puede(Permiso.APODERADOS)) {
             out.put("apoderados", db.list("""
@@ -92,17 +94,20 @@ public class AlumnoService {
                     SELECT id, concepto, vence, monto, pagado, anulado FROM v_cargo WHERE alumno_id = :id ORDER BY vence DESC
                     """, Db.p("id", id)));
         }
+        if (user.puede(Permiso.ALUMNOS_ACCESO) || user.puede(Permiso.ALUMNOS_GESTIONAR))
+            out.put("acceso", cuentas.estado(id));
         return out;
     }
 
+    /** Registra al alumno y crea su acceso al portal; la contraseña temporal se devuelve una sola vez. */
     @Transactional
-    public UUID crear(Datos d) {
+    public CuentaAlumnoService.Acceso crear(Datos d) {
         Datos x = validar(d);
         if (idPorDni(x.dni()).isPresent()) throw ApiException.conflict("Ya existe un alumno con el documento " + x.dni());
         UUID id = UUID.randomUUID();
         insertar(id, x);
         bitacora.registrar("CREAR", "alumno", id, "Registró al alumno " + nombre(x), null, foto(id));
-        return id;
+        return cuentas.generar(id);
     }
 
     @Transactional
@@ -185,6 +190,12 @@ public class AlumnoService {
         db.run("INSERT INTO alumno_aula (alumno_id, aula_id, desde) VALUES (:id, :aula, :alta)", p);
     }
 
+    /** Para la importación: alta del alumno con su acceso al portal. */
+    CuentaAlumnoService.Acceso insertarConAcceso(UUID id, Datos x) {
+        insertar(id, x);
+        return cuentas.generar(id);
+    }
+
     void actualizar(UUID id, Datos x, Map<String, Object> before) {
         var p = parametros(id, x);
         String previous = (String) before.get("estado");
@@ -212,6 +223,7 @@ public class AlumnoService {
                        cobro_desde = :cobro
                  WHERE id = :id
                 """, p);
+        if (!x.dni().equals(before.get("dni"))) cuentas.sincronizar(id, x.dni());
         // Historial de aulas: el primer tramo empieza en la fecha de alta.
         db.run("""
                 UPDATE alumno_aula SET desde = :alta

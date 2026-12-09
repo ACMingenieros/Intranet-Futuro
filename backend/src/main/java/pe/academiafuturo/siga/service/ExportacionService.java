@@ -142,10 +142,10 @@ public class ExportacionService {
                   FROM aula a LEFT JOIN ciclo_academico c ON c.id = a.ciclo_id ORDER BY a.nombre
                 """));
         book.hoja("Usuarios", db.list("""
-                SELECT u.login AS "Usuario", u.nombre AS "Nombre", u.rol AS "Rol", u.activo AS "Activo",
+                SELECT u.login AS "Usuario", u.nombre AS "Nombre", coalesce(r.nombre, 'Alumno') AS "Rol", u.activo AS "Activo",
                        (SELECT string_agg(a.nombre, ', ' ORDER BY a.nombre) FROM usuario_aula x JOIN aula a ON a.id = x.aula_id
                          WHERE x.usuario_id = u.id) AS "Aulas asignadas"
-                  FROM usuario u ORDER BY u.login
+                  FROM usuario u LEFT JOIN rol r ON r.id = u.rol_id WHERE u.tipo = 'PERSONAL' ORDER BY u.login
                 """));
         book.hoja("Marcas", db.list(MARCAS, Db.p("todas", true, "aulas", Db.ids(null),
                 "desde", LocalDate.of(2000, 1, 1), "hasta", reloj.hoy().plusYears(1))));

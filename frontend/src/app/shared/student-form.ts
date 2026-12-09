@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { Api, errorText } from '../core/api';
 import { Auth } from '../core/auth';
 import { CAREERS, CONDITIONS, DOCUMENT_TYPES, today } from '../core/format';
-import { DocumentType, Room, Student } from '../core/models';
+import { DocumentType, Room, Student, StudentAccess } from '../core/models';
 import { Ui } from '../core/ui';
 import { Modal } from './modal';
 
@@ -116,7 +116,11 @@ export class StudentForm implements OnInit {
       const s = this.student();
       let id = s?.id ?? '';
       if (s) await this.api.put('/alumnos/' + s.id, body);
-      else id = (await this.api.post<{ id: string }>('/alumnos', body)).id;
+      else {
+        const created = await this.api.post<{ id: string; acceso: StudentAccess }>('/alumnos', body);
+        id = created.id;
+        this.ui.accesses.set([created.acceso]);
+      }
       let fotoError = '';
       if (this.foto) {
         try { await this.api.upload(`/alumnos/${id}/foto`, 'foto', this.foto); } catch (e) { fotoError = errorText(e); }

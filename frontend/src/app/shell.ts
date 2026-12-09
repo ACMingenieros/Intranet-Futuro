@@ -5,7 +5,7 @@ import { filter, map } from 'rxjs';
 import { Api } from './core/api';
 import { ASSETS } from './core/assets';
 import { Auth } from './core/auth';
-import { fecha, money, ROLE_LABEL } from './core/format';
+import { fecha, money } from './core/format';
 import { Debtor, Notices, Permission } from './core/models';
 
 /** Aviso de /api/notificaciones: clases de hoy, listas sin tomar, mensualidad sin configurar, deudores. */
@@ -29,6 +29,7 @@ const MENU: Item[] = [
   { path: '/pagos', label: 'Pagos', icon: 'clipboard', permission: 'PAGOS_VER', group: 'Administración' },
   { path: '/reportes', label: 'Reportes', icon: 'trophy', permission: 'REPORTES', group: 'Administración' },
   { path: '/usuarios', label: 'Usuarios', icon: 'shield', permission: 'USUARIOS', group: 'Administración' },
+  { path: '/roles', label: 'Roles y permisos', icon: 'id', permission: 'USUARIOS', group: 'Administración' },
   { path: '/bitacora', label: 'Registro de actividad', icon: 'calendar', permission: 'BITACORA', group: 'Administración' },
   { path: '/configuracion', label: 'Configuración', icon: 'settings', permission: 'AJUSTES', group: 'Administración' },
 ];
@@ -100,7 +101,7 @@ const MENU: Item[] = [
                 }
               </div>
             <div class="popover-anchor">
-              <button type="button" class="user-button" [attr.aria-expanded]="open() === 'user'" (click)="toggle('user')"><span class="avatar" aria-hidden="true">{{ auth.me()?.nombre?.charAt(0) }}</span><span class="user-name"><b>{{ auth.me()?.nombre }}</b><small>{{ roles[auth.me()!.rol] }}</small></span></button>
+              <button type="button" class="user-button" [attr.aria-expanded]="open() === 'user'" (click)="toggle('user')"><span class="avatar" aria-hidden="true">{{ auth.me()?.nombre?.charAt(0) }}</span><span class="user-name"><b>{{ auth.me()?.nombre }}</b><small>{{ auth.me()?.rol }}</small></span></button>
               @if (open() === 'user') {
                 <div class="popover user-panel">
                   <button type="button" class="menu-item" (click)="open.set(''); passwordOpen.set(true)">Cambiar mi contraseña</button>
@@ -127,7 +128,6 @@ export class Shell {
   private readonly api = inject(Api);
   private readonly router = inject(Router);
   readonly assets = ASSETS;
-  readonly roles = ROLE_LABEL;
   readonly date = fecha;
   readonly cash = money;
   readonly mobileMenu = signal(false);

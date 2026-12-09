@@ -1,18 +1,13 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { Api, errorText } from '../core/api';
 import { Auth } from '../core/auth';
-import { fechaHora, ROLE_LABEL } from '../core/format';
-import { Role, Room, UserRow } from '../core/models';
+import { fechaHora } from '../core/format';
+import { Permission, PermissionInfo, RoleRow, Room, UserRow } from '../core/models';
 import { Ui } from '../core/ui';
 import { Modal } from '../shared/modal';
-
-const CAN: Record<Role, string> = {
-  SUPERADMIN: 'Todo, excepto marcar asistencia en el panel. Es el único que crea usuarios y aulas.',
-  DIRECTOR: 'Crea y cierra mataderos, ve la clave, aprueba justificaciones, consulta pagos, reportes y el registro de actividad.',
-  SECRETARIA: 'Registra alumnos y apoderados, cobra y gestiona cuotas, registra justificaciones, ve reportes.',
-  AUXILIAR: 'Solo sus aulas: abre el panel de marcado, corrige asistencia con motivo y sube notas de mataderos. Ve cobros, pagos y deudores de todas las aulas; registrar pagos requiere el permiso adicional.',
-};
+import { PermissionPicker } from '../shared/permission-picker';
 
 /** Contraseña temporal sin caracteres que se confundan (0/O, 1/l/I). */
 function temporary(): string {
@@ -23,7 +18,7 @@ function temporary(): string {
 
 @Component({
   selector: 'app-users',
-  imports: [FormsModule, Modal],
+  imports: [FormsModule, RouterLink, Modal, PermissionPicker],
   template: `
     <div class="page-title"><div><h1>Usuarios</h1><p>Cada persona con su propia cuenta: así el registro de actividad dice quién hizo cada cambio.</p></div>
       <div class="title-actions"><button type="button" class="btn btn-primary" (click)="open(null)">Nuevo usuario</button></div>
@@ -32,32 +27,29 @@ function temporary(): string {
       <thead><tr><th>Nombre</th><th>Usuario</th><th>Rol</th><th>Aulas</th><th>Último ingreso</th><th>Estado</th><th></th></tr></thead>
       <tbody>
         @for (u of users(); track u.id) {
-          <tr [class.muted]="!u.activo"><td>{{ u.nombre }}</td><td>{{ u.login }}</td><td>{{ roles[u.rol] }}</td><td>{{ u.rol === 'AUXILIAR' ? roomNames(u) : 'Todas' }}</td><td>{{ dateTime(u.ultimoIngreso) }}</td>
+          <tr [class.muted]="!u.activo"><td>{{ u.nombre }}</td><td>{{ u.login }}</td><td>{{ u.rol }}@if (u.permisosExtra.length) { <small class="block">+{{ u.permisosExtra.length }} permiso(s) adicional(es)</small> }</td><td>{{ allRooms(u.rolId, u.permisosExtra) ? 'Todas' : roomNames(u) }}</td><td>{{ dateTime(u.ultimoIngreso) }}</td>
             <td><span class="tag" [class.green]="u.activo">{{ u.activo ? 'Activo' : 'Inactivo' }}</span>@if (u.debeCambiarClave) { <small class="block">clave temporal</small> }</td>
-            <td class="row-actions"><button type="button" class="btn" (click)="open(u)">Editar</button>@if (u.id !== auth.me()?.id) { <button type="button" class="btn" (click)="openReset(u)">Restablecer clave</button> }</td></tr>
+            <td class="row-actions"><button type="button" class="btn" (click)="open(u)">Editar</button>@if (u.id !== auth.me()?.id && (!u.superadmin || auth.me()?.superadmin)) { <button type="button" class="btn" (click)="openReset(u)">Restablecer clave</button> }</td></tr>
         }
       </tbody>
     </table></div></section>
-    <section class="surface"><div class="section-heading"><div><h2>Qué puede hacer cada rol</h2></div></div>
-      <dl class="role-list">@for (r of roleKeys; track r) { <div><dt>{{ roles[r] }}</dt><dd>{{ can[r] }}</dd></div> }</dl>
-    </section>
     @if (editing()) {
       <app-modal [title]="current ? 'Editar usuario' : 'Nuevo usuario'" (closed)="editing.set(false)">
         <form class="form" (ngSubmit)="save()">
           <label class="field">Nombre completo<input name="nombre" [(ngModel)]="form.nombre" maxlength="120" required autocomplete="off" /></label>
           <label class="field">Usuario para ingresar<input name="login" [(ngModel)]="form.login" maxlength="60" required [disabled]="!!current" autocomplete="off" autocapitalize="none" placeholder="Ej. mrojas" /></label>
-          <label class="field">Rol<select name="rol" [(ngModel)]="form.rol">@for (r of roleKeys; track r) { <option [value]="r">{{ roles[r] }}</option> }</select></label>
-          <p class="hint">{{ can[form.rol] }}</p>
-          @if (form.rol === 'AUXILIAR') {
-            <fieldset><legend>Aulas asignadas</legend>
+          <label class="field">Rol<select name="rol" [(ngModel)]="form.rolId" required><option value="" disabled>Elige un rol</option>@for (r of roles(); track r.id) { <option [value]="r.id">{{ r.nombre }}</option> }</select></label>
+          @if (role(form.rolId); as r) { <p class="hint">{{ r.descripcion ?? '' }} <a routerLink="/roles">Ver sus permisos</a></p> }
+          @if (form.rolId && !allRooms(form.rolId, form.extras)) {
+            <fieldset><legend>Aulas asignadas (este rol solo ve sus aulas)</legend>
               @for (r of rooms(); track r.id) { <label class="check"><input type="checkbox" [checked]="form.aulaIds.includes(r.id)" (change)="toggle(r.id)" /> {{ r.nombre }}</label> }
               @empty { <p class="empty">Primero crea las aulas.</p> }
             </fieldset>
           }
-          @if (form.rol === 'AUXILIAR') {
-            <fieldset><legend>Permisos adicionales</legend>
-              <label class="check"><input type="checkbox" [checked]="form.extras.includes('PAGOS_GESTIONAR')" (change)="toggleExtra('PAGOS_GESTIONAR')" /> Registrar cobros y pagos de todas las aulas</label>
-            </fieldset>
+          @if (form.rolId && !role(form.rolId)?.superadmin) {
+            <details class="permission-extra"><summary>Permisos adicionales solo para esta persona ({{ form.extras.length }})</summary>
+              <app-permission-picker [catalog]="catalog()" [locked]="role(form.rolId)?.permisos ?? []" [(value)]="form.extras" />
+            </details>
           }
           @if (current) { <label class="check"><input type="checkbox" name="activo" [(ngModel)]="form.activo" /> Cuenta activa</label> }
           @else { <label class="field">Contraseña temporal (la cambiará al ingresar)<input name="clave" [(ngModel)]="form.clave" required autocomplete="off" /></label><button type="button" class="btn" (click)="form.clave = generate()">Generar una</button> }
@@ -83,9 +75,8 @@ export class UsersPage {
   readonly auth = inject(Auth);
   private readonly api = inject(Api);
   private readonly ui = inject(Ui);
-  readonly roles = ROLE_LABEL;
-  readonly can = CAN;
-  readonly roleKeys: Role[] = ['AUXILIAR', 'SECRETARIA', 'DIRECTOR', 'SUPERADMIN'];
+  readonly roles = signal<RoleRow[]>([]);
+  readonly catalog = signal<PermissionInfo[]>([]);
   readonly dateTime = fechaHora;
   readonly generate = temporary;
   readonly users = signal<UserRow[]>([]);
@@ -98,15 +89,21 @@ export class UsersPage {
   form = this.blank();
 
   constructor() { void this.load(); }
-  private blank() { return { nombre: '', login: '', rol: 'AUXILIAR' as Role, aulaIds: [] as string[], extras: [] as string[], activo: true, clave: '' }; }
-  toggleExtra(permiso: string): void {
-    this.form.extras = this.form.extras.includes(permiso) ? this.form.extras.filter(x => x !== permiso) : [...this.form.extras, permiso];
+  private blank() { return { nombre: '', login: '', rolId: '', aulaIds: [] as string[], extras: [] as Permission[], activo: true, clave: '' }; }
+  role(id: string): RoleRow | undefined { return this.roles().find(r => r.id === id); }
+  /** Con TODAS_LAS_AULAS (por su rol o como permiso adicional) no se asignan aulas. */
+  allRooms(rolId: string, extras: string[]): boolean {
+    const r = this.role(rolId);
+    return !!r && (r.superadmin || r.permisos.includes('TODAS_LAS_AULAS') || extras.includes('TODAS_LAS_AULAS'));
   }
   async load(): Promise<void> {
     await this.ui.run(async () => {
-      const [users, rooms] = await Promise.all([this.api.get<UserRow[]>('/usuarios'), this.api.get<Room[]>('/aulas')]);
+      const [users, rooms, roles, catalog] = await Promise.all([this.api.get<UserRow[]>('/usuarios'), this.api.get<Room[]>('/aulas'),
+        this.api.get<RoleRow[]>('/roles'), this.api.get<PermissionInfo[]>('/roles/permisos')]);
       this.users.set(users);
       this.rooms.set(rooms);
+      this.roles.set(roles);
+      this.catalog.set(catalog);
     });
   }
   roomNames(u: UserRow): string { return this.rooms().filter(r => u.aulaIds.includes(r.id)).map(r => r.nombre).join(', ') || 'Ninguna'; }
@@ -115,18 +112,21 @@ export class UsersPage {
   }
   open(u: UserRow | null): void {
     this.current = u;
-    this.form = u ? { nombre: u.nombre, login: u.login, rol: u.rol, aulaIds: [...u.aulaIds], extras: [...(u.permisosExtra ?? [])], activo: u.activo, clave: '' } : this.blank();
+    this.form = u ? { nombre: u.nombre, login: u.login, rolId: u.rolId, aulaIds: [...u.aulaIds], extras: [...(u.permisosExtra ?? [])] as Permission[], activo: u.activo, clave: '' } : this.blank();
     this.error.set('');
     this.editing.set(true);
   }
   openReset(u: UserRow): void { this.newPassword = temporary(); this.error.set(''); this.resetting.set(u); }
   async save(): Promise<void> {
     const f = this.form;
+    if (!f.rolId) return this.error.set('Elige un rol.');
+    // Lo que ya da el rol no se guarda como adicional.
+    const extras = f.extras.filter(p => !this.role(f.rolId)?.permisos.includes(p));
     try {
       let id = this.current?.id;
-      if (this.current) await this.api.put('/usuarios/' + id, { nombre: f.nombre, rol: f.rol, aulaIds: f.aulaIds, activo: f.activo });
-      else id = (await this.api.post<{ id: string }>('/usuarios', { login: f.login, nombre: f.nombre, rol: f.rol, aulaIds: f.aulaIds, clave: f.clave })).id;
-      await this.api.put(`/usuarios/${id}/permisos`, { permisos: f.extras });
+      if (this.current) await this.api.put('/usuarios/' + id, { nombre: f.nombre, rolId: f.rolId, aulaIds: f.aulaIds, activo: f.activo });
+      else id = (await this.api.post<{ id: string }>('/usuarios', { login: f.login, nombre: f.nombre, rolId: f.rolId, aulaIds: f.aulaIds, clave: f.clave })).id;
+      await this.api.put(`/usuarios/${id}/permisos`, { permisos: extras });
       this.editing.set(false);
       this.ui.notify('Usuario guardado');
       await Promise.all([this.load(), this.ui.run(() => this.auth.loadMe())]);
