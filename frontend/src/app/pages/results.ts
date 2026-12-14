@@ -31,11 +31,11 @@ import { Ui } from '../core/ui';
           @for (s of list(); track s.alumnoId) {
             <tr><td class="sheet-index">{{ $index + 1 }}</td><td class="sheet-name"><a [routerLink]="['/alumnos', s.alumnoId]">{{ s.apellidos }}, {{ s.nombres }}</a></td><td class="sheet-room">{{ s.aula }}</td>
               @for (m of d.mataderos; track m.id) { <td>{{ s.notas[m.id] === undefined ? '·' : n(s.notas[m.id]) }}</td> }
-              <td class="sheet-score">{{ n(s.total) }}</td><td>{{ percent(s.total, s.maximo) }}</td><td>{{ s.rendidos }}</td></tr>
+              <td class="sheet-score">{{ n(s.total) }}</td><td>{{ percent(s.total, s.maximo) }}</td><td>{{ s.rendidos }} de {{ s.esperados }}@if (s.noRendidos) { <span class="tag red" [attr.title]="'No rindió ' + s.noRendidos + ' de los ' + s.esperados + ' mataderos que le tocaban'">−{{ s.noRendidos }}</span> }</td></tr>
           } @empty { <tr><td [attr.colspan]="d.mataderos.length + 6" class="empty">No hay notas en esas fechas.</td></tr> }
         </tbody>
       </table></div></section>
-      <p class="hint">El porcentaje se calcula sobre el puntaje de los mataderos que el alumno rindió; no castiga las inasistencias.</p>
+      <p class="hint">El porcentaje se calcula sobre el puntaje de los mataderos que el alumno rindió; no castiga las inasistencias. «Rendidos» compara con los mataderos que le tocaban a su aula mientras estaba activo; la marca roja indica cuántos no rindió.</p>
     }
   `,
 })

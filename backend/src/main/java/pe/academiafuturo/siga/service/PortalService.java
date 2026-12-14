@@ -18,10 +18,12 @@ import pe.academiafuturo.siga.security.Actual;
 public class PortalService {
     private final Db db;
     private final Reloj reloj;
+    private final CuentaAlumnoService cuentas;
 
-    public PortalService(Db db, Reloj reloj) {
+    public PortalService(Db db, Reloj reloj, CuentaAlumnoService cuentas) {
         this.db = db;
         this.reloj = reloj;
+        this.cuentas = cuentas;
     }
 
     private static UUID yo() {
@@ -73,6 +75,9 @@ public class PortalService {
         out.put("asistencia", asistencia(null, null).get("totales"));
         Map<String, Object> general = ranking();
         out.put("ranking", general.get("yo"));
+        out.put("esperados", general.get("esperados"));
+        out.put("noRendidos", general.get("noRendidos"));
+        out.put("claveEsDocumento", cuentas.usaDocumento(id));
         return out;
     }
 
@@ -153,6 +158,8 @@ public class PortalService {
     /**
      * Ranking general del ciclo: promedio en escala de 0 a 20 de los mataderos cerrados que rindió cada alumno
      * (así pesan igual mataderos con distinto puntaje máximo). Empate: gana quien rindió más.
+     * Además informa cuántos mataderos cerrados le tocaban y cuántos no rindió: es solo un marcador, los no
+     * rendidos no cuentan como cero en el promedio.
      */
     public Map<String, Object> ranking() {
         UUID id = yo();
@@ -173,6 +180,24 @@ public class PortalService {
                 )
                 SELECT r.puesto, r.total, r.promedio, r.rendidos FROM r WHERE r.alumno_id = :id
                 """, p);
-        return Db.p("ciclo", a.get("ciclo"), "yo", filas.isEmpty() ? null : filas.getFirst());
+        int esperados = (int) db.count("""
+                SELECT count(*) FROM matadero m JOIN alumno s ON s.id = :id
+                 WHERE m.estado = 'CERRADO'
+                   AND (CAST(:inicio AS date) IS NULL OR m.fecha >= CAST(:inicio AS date))
+                   AND (CAST(:fin AS date) IS NULL OR m.fecha <= CAST(:fin AS date)) AND
+                """ + MataderoService.LE_TOCABA, p);
+        Map<String, Object> yo = filas.isEmpty() ? null : new LinkedHashMap<>(filas.getFirst());
+        int rendidos = yo == null ? 0 : ((Number) yo.get("rendidos")).intValue();
+        esperados = Math.max(esperados, rendidos);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("ciclo", a.get("ciclo"));
+        out.put("yo", yo);
+        out.put("esperados", esperados);
+        out.put("noRendidos", esperados - rendidos);
+        if (yo != null) {
+            yo.put("esperados", esperados);
+            yo.put("noRendidos", esperados - rendidos);
+        }
+        return out;
     }
 }

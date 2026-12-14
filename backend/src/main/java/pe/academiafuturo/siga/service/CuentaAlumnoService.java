@@ -1,6 +1,5 @@
 package pe.academiafuturo.siga.service;
 
-import java.security.SecureRandom;
 import java.util.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -10,17 +9,14 @@ import pe.academiafuturo.siga.common.Db;
 import pe.academiafuturo.siga.security.Claves;
 
 /**
- * Cuenta del portal del alumno: usuario = su número de documento; contraseña temporal aleatoria que se muestra
- * una sola vez a quien la genera y que el alumno debe cambiar al entrar.
+ * Cuenta del portal del alumno: usuario y contraseña inicial = su número de documento. No se le obliga a
+ * cambiarla; el portal le avisa mientras siga siendo su documento. El personal nunca ve contraseñas.
  */
 @Service
 public class CuentaAlumnoService {
-    /** Sin caracteres que se confunden al dictarlos o leerlos (0/O, 1/l/I). */
-    private static final String LETRAS = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private final Db db;
     private final Claves claves;
     private final Auditoria bitacora;
-    private final SecureRandom random = new SecureRandom();
 
     public CuentaAlumnoService(Db db, Claves claves, Auditoria bitacora) {
         this.db = db;
@@ -28,13 +24,8 @@ public class CuentaAlumnoService {
         this.bitacora = bitacora;
     }
 
-    public record Acceso(UUID alumnoId, String alumno, String usuario, String clave) {
-    }
-
-    private String temporal() {
-        StringBuilder out = new StringBuilder();
-        for (int i = 0; i < 10; i++) out.append(LETRAS.charAt(random.nextInt(LETRAS.length())));
-        return out.toString();
+    /** Cuenta creada o restablecida; la contraseña es el documento, así que no viaja en la respuesta. */
+    public record Acceso(UUID alumnoId, String alumno, String usuario) {
     }
 
     private static String login(String documento) {
@@ -47,37 +38,39 @@ public class CuentaAlumnoService {
             throw ApiException.conflict("El usuario «" + login + "» ya lo usa otra cuenta del sistema. Cambia ese usuario del personal.");
     }
 
-    /** Crea la cuenta, o le pone una contraseña temporal nueva si ya existe (y cierra sus sesiones). */
+    /** Crea la cuenta, o devuelve su contraseña al documento si ya existe (y cierra sus sesiones). */
     @Transactional
     public Acceso generar(UUID alumnoId) {
         Map<String, Object> s = db.require("SELECT dni, nombres, apellidos FROM alumno WHERE id = :id",
                 Db.p("id", alumnoId), "Alumno no encontrado");
         String nombre = s.get("nombres") + " " + s.get("apellidos");
-        String login = login((String) s.get("dni"));
+        String documento = (String) s.get("dni");
+        String login = login(documento);
         libre(login, alumnoId);
-        String clave = temporal();
+        String hash = claves.cifrarDocumento(documento);
         Optional<UUID> cuenta = db.one("SELECT id FROM usuario WHERE alumno_id = :a", Db.p("a", alumnoId))
                 .map(r -> (UUID) r.get("id"));
         if (cuenta.isPresent()) {
             db.run("""
-                    UPDATE usuario SET login = :login, nombre = :nombre, password_hash = :hash, debe_cambiar_clave = TRUE,
+                    UPDATE usuario SET login = :login, nombre = :nombre, password_hash = :hash, debe_cambiar_clave = FALSE,
                            activo = TRUE WHERE id = :id
-                    """, Db.p("login", login, "nombre", nombre, "hash", claves.cifrar(clave), "id", cuenta.get()));
+                    """, Db.p("login", login, "nombre", nombre, "hash", hash, "id", cuenta.get()));
             db.run("UPDATE sesion_renovacion SET revocado_en = now() WHERE usuario_id = :id AND revocado_en IS NULL",
                     Db.p("id", cuenta.get()));
-            bitacora.registrar("CAMBIO_CLAVE", "usuario", cuenta.get(), "Restableció el acceso al portal de " + nombre);
+            bitacora.registrar("CAMBIO_CLAVE", "usuario", cuenta.get(),
+                    "Restableció el acceso al portal de " + nombre + ": su contraseña vuelve a ser su documento");
         } else {
             UUID id = UUID.randomUUID();
             db.run("""
                     INSERT INTO usuario (id, login, nombre, password_hash, tipo, alumno_id, activo, debe_cambiar_clave)
-                    VALUES (:id, :login, :nombre, :hash, 'ALUMNO', :a, TRUE, TRUE)
-                    """, Db.p("id", id, "login", login, "nombre", nombre, "hash", claves.cifrar(clave), "a", alumnoId));
+                    VALUES (:id, :login, :nombre, :hash, 'ALUMNO', :a, TRUE, FALSE)
+                    """, Db.p("id", id, "login", login, "nombre", nombre, "hash", hash, "a", alumnoId));
             bitacora.registrar("CREAR", "usuario", id, "Creó el acceso al portal de " + nombre + " (usuario " + login + ")");
         }
-        return new Acceso(alumnoId, (String) s.get("apellidos") + ", " + s.get("nombres"), login, clave);
+        return new Acceso(alumnoId, (String) s.get("apellidos") + ", " + s.get("nombres"), login);
     }
 
-    /** Accesos para todos los alumnos que aún no tienen cuenta (por ejemplo, los registrados antes del portal). */
+    /** Crea la cuenta de los alumnos no retirados que aún no tienen (por ejemplo, los registrados antes del portal). */
     @Transactional
     public List<Acceso> generarFaltantes() {
         List<Acceso> out = new ArrayList<>();
@@ -90,19 +83,55 @@ public class CuentaAlumnoService {
         return out;
     }
 
-    /** Si cambia el documento del alumno, cambia también su usuario. */
-    void sincronizar(UUID alumnoId, String documento) {
+    /**
+     * Cuentas creadas con la contraseña temporal aleatoria de antes y que el alumno nunca cambió: pasan a usar
+     * su documento, sin obligarlo a cambiarla. Las contraseñas que el alumno ya eligió no se tocan.
+     */
+    @Transactional
+    public int migrarTemporales() {
+        var pendientes = db.list("""
+                SELECT u.id, s.dni FROM usuario u JOIN alumno s ON s.id = u.alumno_id
+                 WHERE u.tipo = 'ALUMNO' AND u.debe_cambiar_clave
+                """);
+        for (Map<String, Object> r : pendientes)
+            db.run("UPDATE usuario SET password_hash = :hash, debe_cambiar_clave = FALSE WHERE id = :id",
+                    Db.p("hash", claves.cifrarDocumento((String) r.get("dni")), "id", r.get("id")));
+        if (!pendientes.isEmpty())
+            bitacora.registrar("CAMBIO_CLAVE", "usuario", null,
+                    pendientes.size() + " cuentas de alumno con contraseña temporal pasaron a usar su documento");
+        return pendientes.size();
+    }
+
+    /** Si cambia el documento del alumno, cambia su usuario; y su contraseña, si seguía siendo el documento anterior. */
+    void sincronizar(UUID alumnoId, String anterior, String documento) {
         String login = login(documento);
         libre(login, alumnoId);
         db.run("UPDATE usuario SET login = :login WHERE alumno_id = :a", Db.p("login", login, "a", alumnoId));
+        db.one("SELECT password_hash AS hash FROM usuario WHERE alumno_id = :a", Db.p("a", alumnoId))
+                .filter(r -> claves.coincide(anterior, (String) r.get("hash")))
+                .ifPresent(r -> db.run("UPDATE usuario SET password_hash = :hash WHERE alumno_id = :a",
+                        Db.p("hash", claves.cifrarDocumento(documento), "a", alumnoId)));
     }
 
-    /** Estado de la cuenta para la ficha del alumno; null si no tiene. */
+    /** true si la contraseña del alumno sigue siendo su número de documento. */
+    public boolean usaDocumento(UUID alumnoId) {
+        return db.one("""
+                SELECT s.dni, u.password_hash AS hash FROM usuario u JOIN alumno s ON s.id = u.alumno_id
+                 WHERE u.alumno_id = :a
+                """, Db.p("a", alumnoId))
+                .map(r -> claves.coincide((String) r.get("dni"), (String) r.get("hash"))).orElse(false);
+    }
+
+    /** Estado de la cuenta para la ficha del alumno; null si no tiene. Nunca incluye la contraseña. */
     Map<String, Object> estado(UUID alumnoId) {
         return db.one("""
-                SELECT u.login AS usuario, u.activo, u.debe_cambiar_clave AS "debeCambiarClave",
+                SELECT u.login AS usuario, u.activo,
                        (SELECT max(fecha) FROM bitacora b WHERE b.usuario_id = u.id AND b.accion = 'LOGIN') AS "ultimoIngreso"
                   FROM usuario u WHERE u.alumno_id = :a
-                """, Db.p("a", alumnoId)).orElse(null);
+                """, Db.p("a", alumnoId)).map(r -> {
+                    Map<String, Object> out = new LinkedHashMap<>(r);
+                    out.put("claveEsDocumento", usaDocumento(alumnoId));
+                    return out;
+                }).orElse(null);
     }
 }

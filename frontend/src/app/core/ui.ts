@@ -1,6 +1,5 @@
 import { Injectable, signal } from '@angular/core';
 import { errorText } from './api';
-import { StudentAccess } from './models';
 
 export interface Ask { label?: string; danger?: boolean; reason?: string; }
 export interface Confirmation extends Ask { title: string; message: string; resolve: (value: string | null) => void; }
@@ -12,8 +11,6 @@ export class Ui {
   readonly toast = signal<{ text: string; error: boolean } | null>(null);
   /** Cambia cuando se registran pagos o alumnos, para refrescar la campana. */
   readonly paymentsChanged = signal(0);
-  /** Accesos al portal recién generados: se muestran una sola vez para anotarlos o descargarlos. */
-  readonly accesses = signal<StudentAccess[]>([]);
   private timer?: ReturnType<typeof setTimeout>;
 
   /** Devuelve el motivo escrito ('' si no se pide) o null si se cancela. */

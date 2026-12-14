@@ -202,13 +202,13 @@ public class ExportacionService {
             for (int i = 2; !used.add(unique); i++) unique = title + " (" + i + ")";
             titles.add(unique);
         }
-        titles.addAll(List.of("Total", "Máximo rendido", "Rendidos"));
+        titles.addAll(List.of("Total", "Máximo rendido", "Rendidos", "Le tocaban", "No rindió"));
         List<List<Object>> rows = new ArrayList<>();
         for (Map<String, Object> s : (Collection<Map<String, Object>>) data.get("alumnos")) {
             List<Object> row = new ArrayList<>(Arrays.asList(s.get("dni"), s.get("apellidos"), s.get("nombres"), s.get("aula")));
             Map<String, Object> notes = (Map<String, Object>) s.get("notas");
             exams.forEach(e -> row.add(notes.get(e.get("id").toString())));
-            row.addAll(Arrays.asList(s.get("total"), s.get("maximo"), s.get("rendidos")));
+            row.addAll(Arrays.asList(s.get("total"), s.get("maximo"), s.get("rendidos"), s.get("esperados"), s.get("noRendidos")));
             rows.add(row);
         }
         book.hoja("Resultados", titles, rows);

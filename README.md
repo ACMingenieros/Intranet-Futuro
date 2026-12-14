@@ -26,7 +26,7 @@ El sistema obliga a cambiarla. No compartas `.env`.
 2. **Aulas y ciclos**: el nombre del aula dice turno y local. Define hora de entrada y tolerancia: con eso se decide la tardanza.
 3. **Estudiantes**: registra o importa desde Excel.
 4. **Roles y permisos**: crea los roles que necesites (por ejemplo director, secretaría, auxiliar). Luego, en **Usuarios**, crea a cada persona con su rol; si el rol no trabaja con todas las aulas, asígnale las suyas. Detalle en `docs/roles-y-permisos.md`.
-   Cada estudiante registrado recibe su acceso al portal (usuario = su documento); la contraseña temporal se muestra una sola vez.
+   Cada estudiante registrado recibe su acceso al portal: usuario y contraseña inicial = su número de documento (el portal le pide cambiarla, sin obligarlo).
 5. **Pagos > Configuración**: monto y día de pago. Con monto 0 no se generan cuotas.
 6. El auxiliar entra con su usuario, abre **Marcar asistencia** y deja la pantalla a la vista. Para cerrarla se pide su contraseña.
 

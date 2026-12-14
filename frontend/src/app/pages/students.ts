@@ -73,10 +73,10 @@ export class StudentsPage {
   }
   created(id: string): void { this.creating.set(false); void this.router.navigate(['/alumnos', id]); }
   async missingAccess(): Promise<void> {
-    if (await this.ui.ask('Accesos al portal', 'Se creará el acceso al portal (usuario y contraseña temporal) para cada estudiante no retirado que todavía no lo tenga.', { label: 'Crear accesos' }) === null) return;
+    if (await this.ui.ask('Accesos al portal', 'Se creará el acceso al portal para cada estudiante no retirado que todavía no lo tenga. Su usuario y su contraseña serán su número de documento.', { label: 'Crear accesos' }) === null) return;
     await this.ui.run(async () => {
       const list = await this.api.post<StudentAccess[]>('/alumnos/accesos');
-      if (list.length) this.ui.accesses.set(list); else this.ui.notify('Todos los estudiantes ya tienen acceso');
+      this.ui.notify(list.length ? `Accesos creados: ${list.length}. Entran con su documento como usuario y contraseña.` : 'Todos los estudiantes ya tienen acceso');
     });
   }
   export(): void { void this.ui.run(() => this.api.download('/exportar/alumnos'), 'Archivo descargado'); }

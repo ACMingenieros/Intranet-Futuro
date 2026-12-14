@@ -62,7 +62,7 @@ export class ReportsPage {
     }));
   readonly scores = computed(() => [...group(this.results()?.alumnos ?? [], s => s.aula)].map(([aula, rows]) => {
     const total = rows.reduce((s, r) => s + r.total, 0), max = rows.reduce((s, r) => s + r.maximo, 0);
-    return { aula, students: rows.length, sheets: rows.reduce((s, r) => s + r.rendidos, 0), rate: max ? Math.round(total / max * 100) : 0 };
+    return { aula, students: rows.filter(r => r.rendidos > 0).length, sheets: rows.reduce((s, r) => s + r.rendidos, 0), rate: max ? Math.round(total / max * 100) : 0 };
   }));
 
   constructor() { void this.load(); }

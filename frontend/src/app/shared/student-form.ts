@@ -119,13 +119,13 @@ export class StudentForm implements OnInit {
       else {
         const created = await this.api.post<{ id: string; acceso: StudentAccess }>('/alumnos', body);
         id = created.id;
-        this.ui.accesses.set([created.acceso]);
       }
       let fotoError = '';
       if (this.foto) {
         try { await this.api.upload(`/alumnos/${id}/foto`, 'foto', this.foto); } catch (e) { fotoError = errorText(e); }
       }
-      this.ui.notify(fotoError ? `Estudiante guardado, pero la foto no se subió: ${fotoError}` : 'Estudiante guardado');
+      const portal = s ? '' : ' Entra al portal con su documento como usuario y contraseña.';
+      this.ui.notify(fotoError ? `Estudiante guardado, pero la foto no se subió: ${fotoError}` : 'Estudiante guardado.' + portal);
       this.ui.paymentsChanged.update(n => n + 1);
       this.saved.emit(id);
     } catch (e) {

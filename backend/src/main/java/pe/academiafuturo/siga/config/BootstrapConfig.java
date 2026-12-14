@@ -9,8 +9,9 @@ import org.springframework.context.annotation.Configuration;
 import pe.academiafuturo.siga.common.Auditoria;
 import pe.academiafuturo.siga.common.Db;
 import pe.academiafuturo.siga.security.Claves;
+import pe.academiafuturo.siga.service.CuentaAlumnoService;
 
-/** Crea el primer superadministrador cuando no existe ninguno. */
+/** Crea el primer superadministrador cuando no existe ninguno y ajusta las cuentas de alumno antiguas. */
 @Configuration
 public class BootstrapConfig {
     @Bean
@@ -28,6 +29,15 @@ public class BootstrapConfig {
                     """, Db.p("id", id, "login", normalized, "hash", claves.cifrar(password)));
             bitacora.registrar("CREAR", "usuario", id, "Se creó el superadministrador inicial " + normalized);
             LoggerFactory.getLogger(BootstrapConfig.class).info("Superadministrador inicial creado: {}", normalized);
+        };
+    }
+
+    /** Las cuentas de alumno con contraseña temporal que nunca se usó pasan a entrar con su documento. */
+    @Bean
+    CommandLineRunner cuentasAlumnoConDocumento(CuentaAlumnoService cuentas) {
+        return args -> {
+            int n = cuentas.migrarTemporales();
+            if (n > 0) LoggerFactory.getLogger(BootstrapConfig.class).info("{} cuentas de alumno pasaron a usar su documento como contraseña", n);
         };
     }
 }

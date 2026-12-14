@@ -20,6 +20,15 @@ public class Claves {
         return encoder.encode(clave);
     }
 
+    /**
+     * Contraseña inicial del portal del alumno: su número de documento. Un pasaporte puede tener menos de
+     * 8 caracteres, por eso no se exige el mínimo; la contraseña que elija después sí lo cumple.
+     */
+    public String cifrarDocumento(String documento) {
+        if (documento == null || documento.isBlank()) throw ApiException.bad("El alumno no tiene documento");
+        return encoder.encode(documento);
+    }
+
     public boolean coincide(String clave, String hash) {
         return clave != null && bytes(clave) <= 72 && encoder.matches(clave, hash);
     }

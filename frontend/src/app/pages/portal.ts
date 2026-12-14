@@ -13,8 +13,13 @@ interface Summary {
   academia: string;
   alumno: { nombres: string; apellidos: string; tipoDocumento: string; dni: string; aula: string; ciclo: string | null; condicion: string; carrera: string | null };
   asistencia: Totals;
-  ranking: { puesto: number; total: number; promedio: number | null; rendidos: number } | null;
+  ranking: Standing | null;
+  esperados: number;
+  noRendidos: number;
+  claveEsDocumento: boolean;
 }
+/** Puesto propio; esperados = mataderos cerrados que le tocaban, noRendidos = los que no rindió (solo informativo). */
+interface Standing { puesto: number; total: number; promedio: number | null; rendidos: number; esperados: number; noRendidos: number; }
 interface Totals { ASISTIO: number; TARDANZA: number; FALTA: number; JUSTIFICADA: number; clases: number; porcentaje: number | null; }
 interface Attendance { desde: string; hasta: string; dias: { fecha: string; hora: string | null; estado: string; justificacion: string | null }[]; totales: Totals; }
 interface Exam { id: string; fecha: string; titulo: string; nota: number; maximo: number; puesto: number; participantes: number; promedioGeneral: number; }
@@ -23,7 +28,9 @@ interface ExamDetail extends Exam {
 }
 interface Ranking {
   ciclo: string | null;
-  yo: { puesto: number; total: number; promedio: number | null; rendidos: number } | null;
+  yo: Standing | null;
+  esperados: number;
+  noRendidos: number;
 }
 type Tab = 'mataderos' | 'asistencia' | 'ranking';
 
@@ -44,10 +51,13 @@ type Tab = 'mataderos' | 'asistencia' | 'ranking';
         @if (summary(); as s) {
           <div class="page-title"><div><p class="eyebrow">Hola</p><h1>{{ s.alumno.nombres }} {{ s.alumno.apellidos }}</h1>
             <p>{{ s.alumno.aula }}@if (s.alumno.ciclo) { · {{ s.alumno.ciclo }} } · {{ s.alumno.condicion }}@if (s.alumno.carrera) { · {{ s.alumno.carrera }} }</p></div></div>
+          @if (s.claveEsDocumento) {
+            <p class="info-strip" role="status">Tu contraseña sigue siendo tu número de documento. Cualquiera que lo conozca puede entrar a ver tus notas y tu asistencia. <button type="button" class="btn-link" (click)="passwordOpen.set(true)">Cámbiala aquí</button>.</p>
+          }
           <div class="stats-grid">
             <div class="stat-card"><span>Asistencia</span><strong>{{ s.asistencia.porcentaje === null ? '—' : s.asistencia.porcentaje + '%' }}</strong><small>{{ s.asistencia.clases }} clases · {{ s.asistencia.FALTA }} faltas · {{ s.asistencia.TARDANZA }} tardanzas</small></div>
-            <div class="stat-card"><span>Promedio de mataderos</span><strong>{{ s.ranking?.promedio === null || !s.ranking ? '—' : n(s.ranking.promedio) }}</strong><small>sobre 20 · {{ s.ranking?.rendidos ?? 0 }} rendidos</small></div>
-            <div class="stat-card"><span>Puesto general</span><strong>{{ s.ranking ? s.ranking.puesto + '°' : '—' }}</strong><small>{{ s.ranking ? 'de ' + s.ranking.total + ' estudiantes' : 'Aún sin mataderos cerrados' }}</small></div>
+            <div class="stat-card"><span>Promedio de mataderos</span><strong>{{ s.ranking?.promedio === null || !s.ranking ? '—' : n(s.ranking.promedio) }}</strong><small>sobre 20 · {{ s.ranking?.rendidos ?? 0 }} rendidos</small>@if (s.noRendidos) { <span class="tag red">No rendiste {{ s.noRendidos }} de {{ s.esperados }}</span> }</div>
+            <div class="stat-card"><span>Puesto general</span><strong>{{ s.ranking ? s.ranking.puesto + '°' : '—' }}</strong><small>{{ s.ranking ? 'de ' + s.ranking.total + ' estudiantes' : s.esperados ? 'No rendiste ningún matadero' : 'Aún sin mataderos cerrados' }}</small>@if (s.noRendidos) { <span class="tag red">Faltaste a {{ s.noRendidos }} {{ s.noRendidos === 1 ? 'matadero' : 'mataderos' }}</span> }</div>
             <div class="stat-card"><span>Último matadero</span><strong>{{ last() ? n(last()!.nota) : '—' }}</strong><small>{{ last() ? 'de ' + n(last()!.maximo) + ' · puesto ' + last()!.puesto + ' de ' + last()!.participantes : 'Sin notas todavía' }}</small></div>
           </div>
           <div class="tabs" role="tablist">
@@ -94,7 +104,10 @@ type Tab = 'mataderos' | 'asistencia' | 'ranking';
               @if (ranking(); as r) {
                 <section class="surface padded">
                   <h2>{{ r.yo ? 'Estás en el puesto ' + r.yo.puesto + ' de ' + r.yo.total : 'Aún no tienes puesto' }}</h2>
-                  <p>Promedio sobre 20 de los mataderos cerrados que rendiste{{ r.ciclo ? ' en el ciclo ' + r.ciclo : '' }}. Si hay empate, va primero quien rindió más mataderos. Solo tú ves tu puesto y tus notas.</p>
+                  @if (r.esperados) {
+                    <p>Rendiste <b>{{ r.esperados - r.noRendidos }} de {{ r.esperados }}</b> mataderos cerrados que te tocaban.@if (r.noRendidos) { <span class="tag red">No rendiste {{ r.noRendidos }}</span> }</p>
+                  }
+                  <p>Promedio sobre 20 de los mataderos cerrados que rendiste{{ r.ciclo ? ' en el ciclo ' + r.ciclo : '' }}. Los mataderos que no rendiste no cuentan en el promedio, pero sí se muestran aquí. Si hay empate, va primero quien rindió más mataderos. Solo tú ves tu puesto y tus notas.</p>
                 </section>
               } @else { <p class="empty">Cargando…</p> }
             }
@@ -114,7 +127,7 @@ type Tab = 'mataderos' | 'asistencia' | 'ranking';
     }
     @if (passwordOpen()) {
       <app-modal title="Cambiar mi contraseña" (closed)="passwordOpen.set(false)">
-        <app-password-form (done)="passwordOpen.set(false); ui.notify('Contraseña actualizada')" />
+        <app-password-form (done)="passwordOpen.set(false); passwordChanged()" />
       </app-modal>
     }
   `,
@@ -155,6 +168,11 @@ export class PortalPage {
       this.from = a.desde;
       this.to = a.hasta;
     });
+  }
+  passwordChanged(): void {
+    this.ui.notify('Contraseña actualizada');
+    const s = this.summary();
+    if (s) this.summary.set({ ...s, claveEsDocumento: false });
   }
   async openExam(e: Exam): Promise<void> {
     await this.ui.run(async () => this.exam.set(await this.api.get<ExamDetail>('/portal/mataderos/' + e.id)));

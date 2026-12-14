@@ -6,14 +6,13 @@ import { Ui } from './core/ui';
 import { LoginPage } from './pages/login';
 import { PanelPage } from './pages/panel';
 import { PortalPage } from './pages/portal';
-import { AccessList } from './shared/access-list';
 import { Modal } from './shared/modal';
 import { PasswordForm } from './shared/password-form';
 import { Shell } from './shell';
 
 @Component({
   selector: 'app-root',
-  imports: [FormsModule, LoginPage, PanelPage, PortalPage, Shell, Modal, PasswordForm, AccessList],
+  imports: [FormsModule, LoginPage, PanelPage, PortalPage, Shell, Modal, PasswordForm],
   template: `
     @if (!auth.ready()) {
       <main class="loading" role="status">
@@ -43,7 +42,6 @@ import { Shell } from './shell';
         <app-login />
       }
     }
-    @if (ui.accesses().length) { <app-access-list /> }
     @if (ui.confirmation(); as ask) {
       <app-modal [title]="ask.title" (closed)="ui.answer(null)">
         <form class="form" (ngSubmit)="accept()">

@@ -73,8 +73,12 @@ Un **permiso** es una llave para una puerta concreta del sistema. Un **rol** es 
 
 ## Portal del estudiante
 
-- Al registrar o importar un estudiante se crea su cuenta. Su usuario es su número de documento y la contraseña temporal se muestra **una sola vez** a quien lo registra. Al entrar, el estudiante debe cambiarla (no puede ser igual a su documento).
-- Para estudiantes registrados antes de esta versión: botón **Accesos pendientes** en Estudiantes. Para una contraseña nueva: **Nueva contraseña** en la ficha del estudiante (cierra sus sesiones abiertas).
+- Al registrar o importar un estudiante se crea su cuenta. Su usuario **y su contraseña inicial** son su número de documento. No se le obliga a cambiarla: mientras siga siendo su documento, el portal le muestra un aviso para que la cambie, y la ficha del estudiante dice si ya la cambió. El personal nunca ve contraseñas.
+- Riesgo conocido: un documento no es secreto. Quien conozca el DNI de un estudiante que no cambió su contraseña puede ver sus notas y su asistencia.
+- Para estudiantes registrados antes de esta versión: botón **Accesos pendientes** en Estudiantes (solo crea las cuentas que falten). Si olvidó su contraseña: **Restablecer contraseña** en su ficha (vuelve a ser su documento y cierra sus sesiones abiertas).
+- Las cuentas creadas antes con contraseña temporal que nunca se usó pasan solas a usar el documento al iniciar el servidor.
+- Si se corrige el documento del estudiante, cambia su usuario; y su contraseña también, si seguía siendo el documento anterior.
+- Junto al promedio y al puesto se muestra cuántos mataderos cerrados le tocaban y cuántos no rindió. Es solo un marcador: los no rendidos no cuentan como cero.
 - Mismo enlace y mismo ingreso que el SIGA: el sistema reconoce el tipo de cuenta y muestra el portal. Una cuenta de alumno no puede usar nada del SIGA (el servidor responde «prohibido» a todo) y solo recibe sus propios datos.
 - Ve: asistencia (con faltas, tardanzas y justificadas), mataderos cerrados con su nota, el promedio del grupo y su puesto, aciertos por curso, su promedio general (sobre 20) y su puesto general en el ciclo. No ve nombres ni notas de otros estudiantes.
 - No ve mataderos abiertos: con pocas preguntas, la nota delataría la clave de respuestas.

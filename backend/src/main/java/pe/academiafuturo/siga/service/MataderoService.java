@@ -86,6 +86,22 @@ public class MataderoService {
               OR EXISTS (SELECT 1 FROM matadero_aula x WHERE x.matadero_id = m.id AND x.aula_id IN (:aulas)))
             """;
 
+    /**
+     * Condición SQL «al alumno s le tocaba rendir el matadero m»: estaba activo ese día y su aula de ese día
+     * (según su historial) recibió el matadero (sin aulas asignadas = todas). Si lo rindió, también cuenta.
+     * Sirve para el marcador «no rindió X de Y»; no cambia ninguna nota ni el orden del ranking.
+     */
+    public static final String LE_TOCABA = """
+            (EXISTS (SELECT 1 FROM hoja_respuesta h WHERE h.matadero_id = m.id AND h.alumno_id = s.id)
+             OR (s.activo_desde IS NOT NULL AND s.activo_desde <= m.fecha
+                 AND (s.retirado_en IS NULL OR m.fecha < s.retirado_en)
+                 AND EXISTS (SELECT 1 FROM v_tramo_aula t
+                              WHERE t.alumno_id = s.id AND t.desde <= m.fecha AND (t.hasta IS NULL OR m.fecha < t.hasta)
+                                AND (NOT EXISTS (SELECT 1 FROM matadero_aula x WHERE x.matadero_id = m.id)
+                                     OR EXISTS (SELECT 1 FROM matadero_aula x
+                                                 WHERE x.matadero_id = m.id AND x.aula_id = t.aula_id)))))
+            """;
+
     private Map<String, Object> alcance() {
         UsuarioActual user = Actual.usuario();
         return Db.p("todas", user.todasLasAulas(), "aulas", Db.ids(user.aulas()));
@@ -524,6 +540,17 @@ public class MataderoService {
                    AND (:todas OR s.aula_id IN (:aulas)) AND (:sinAula OR s.aula_id = :aula)
                  ORDER BY a.nombre, s.apellidos, s.nombres
                 """, p);
+        // Cuántos mataderos le tocaban a cada alumno en el rango, para el marcador «no rindió X de Y».
+        // Incluye a quien no rindió ninguno: así también aparece en la tabla.
+        var expected = db.list("""
+                SELECT s.id AS "alumnoId", s.dni, s.nombres, s.apellidos, a.nombre AS aula, count(m.id) AS esperados
+                  FROM alumno s JOIN aula a ON a.id = s.aula_id
+                  JOIN matadero m ON m.fecha BETWEEN :desde AND :hasta AND (NOT :soloCerrados OR m.estado = 'CERRADO')
+                 WHERE (:todas OR s.aula_id IN (:aulas)) AND (:sinAula OR s.aula_id = :aula) AND
+                """ + LE_TOCABA + """
+                 GROUP BY s.id, s.dni, s.nombres, s.apellidos, a.nombre
+                 ORDER BY a.nombre, s.apellidos, s.nombres
+                """, p);
         Map<Object, BigDecimal> max = new HashMap<>();
         exams.forEach(e -> max.put(e.get("id"), (BigDecimal) e.get("maximo")));
         Map<Object, Map<String, Object>> students = new LinkedHashMap<>();
@@ -536,6 +563,17 @@ public class MataderoService {
             s.put("total", ((BigDecimal) s.get("total")).add((BigDecimal) r.get("nota")));
             s.put("maximo", ((BigDecimal) s.get("maximo")).add(max.getOrDefault(r.get("m"), BigDecimal.ZERO)));
             s.put("rendidos", (Integer) s.get("rendidos") + 1);
+        }
+        for (Map<String, Object> r : expected) {
+            Map<String, Object> s = students.computeIfAbsent(r.get("alumnoId"), k -> Db.p("alumnoId", k, "dni", r.get("dni"),
+                    "nombres", r.get("nombres"), "apellidos", r.get("apellidos"), "aula", r.get("aula"),
+                    "notas", new HashMap<String, Object>(), "total", BigDecimal.ZERO, "maximo", BigDecimal.ZERO, "rendidos", 0));
+            s.put("esperados", ((Number) r.get("esperados")).intValue());
+        }
+        for (Map<String, Object> s : students.values()) {
+            int esperados = Math.max((Integer) s.getOrDefault("esperados", 0), (Integer) s.get("rendidos"));
+            s.put("esperados", esperados);
+            s.put("noRendidos", esperados - (Integer) s.get("rendidos"));
         }
         return Map.of("desde", from, "hasta", to, "mataderos", exams, "alumnos", students.values());
     }

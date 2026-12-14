@@ -124,7 +124,7 @@ public class AcademiaController {
         return Map.of("id", acceso.alumnoId(), "acceso", acceso);
     }
 
-    /** Crea o restablece el acceso al portal: devuelve la contraseña temporal una sola vez. */
+    /** Crea o restablece el acceso al portal: la contraseña vuelve a ser el documento del alumno. */
     @PostMapping("/alumnos/{alumnoId}/acceso")
     @PreAuthorize("hasAuthority('ALUMNOS_ACCESO')")
     public CuentaAlumnoService.Acceso acceso(@PathVariable UUID alumnoId) {

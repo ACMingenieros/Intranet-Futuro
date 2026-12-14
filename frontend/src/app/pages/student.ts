@@ -15,7 +15,7 @@ interface Record_ {
   mataderos?: { id: string; fecha: string; titulo: string; estado: string; respuestas: string; nota: number | null; maximo: number }[];
   apoderados?: { id: string; nombres: string; apellidos: string; telefono: string | null; parentesco: string }[];
   cargos?: { id: string; concepto: string; vence: string; monto: number; pagado: number; anulado: boolean }[];
-  acceso?: { usuario: string; activo: boolean; debeCambiarClave: boolean; ultimoIngreso: string | null } | null;
+  acceso?: { usuario: string; activo: boolean; claveEsDocumento: boolean; ultimoIngreso: string | null } | null;
 }
 type Tab = 'asistencia' | 'mataderos' | 'apoderados' | 'pagos';
 
@@ -39,9 +39,9 @@ type Tab = 'asistencia' | 'mataderos' | 'apoderados' | 'pagos';
         <div><dt>Fecha de alta</dt><dd>{{ date(d.alumno.fechaAlta) }}</dd></div>
         @if (d.acceso !== undefined) {
           <div><dt>Portal del estudiante</dt><dd>
-            @if (d.acceso) { Usuario <span class="mono">{{ d.acceso.usuario }}</span> · {{ d.acceso.debeCambiarClave ? 'aún no entra' : 'último ingreso ' + dateTime(d.acceso.ultimoIngreso) }} }
+            @if (d.acceso) { Usuario <span class="mono">{{ d.acceso.usuario }}</span> · {{ d.acceso.ultimoIngreso ? 'último ingreso ' + dateTime(d.acceso.ultimoIngreso) : 'aún no entra' }} · {{ d.acceso.claveEsDocumento ? 'su contraseña sigue siendo su documento' : 'ya cambió su contraseña' }} }
             @else { Sin acceso }
-            @if (auth.can('ALUMNOS_ACCESO')) { <button type="button" class="btn" (click)="access(d)">{{ d.acceso ? 'Nueva contraseña' : 'Crear acceso' }}</button> }
+            @if (auth.can('ALUMNOS_ACCESO')) { <button type="button" class="btn" (click)="access(d)">{{ d.acceso ? 'Restablecer contraseña' : 'Crear acceso' }}</button> }
           </dd></div>
         }
         @if (d.alumno.mensualidad !== undefined) { <div><dt>Mensualidad</dt><dd>{{ d.alumno.mensualidad === null ? 'General' : cash(d.alumno.mensualidad) }} · día {{ d.alumno.diaPago ?? 'general' }}</dd></div> }
@@ -111,11 +111,11 @@ export class StudentPage {
     catch (e) { this.error.set(errorText(e)); }
   }
   async access(d: Record_): Promise<void> {
-    if (d.acceso && await this.ui.ask('Nueva contraseña del portal', `Se generará una contraseña temporal nueva para ${d.alumno.nombres} y se cerrarán sus sesiones abiertas.`, { label: 'Generar' }) === null) return;
+    if (d.acceso && await this.ui.ask('Restablecer contraseña del portal', `La contraseña de ${d.alumno.nombres} volverá a ser su número de documento y se cerrarán sus sesiones abiertas.`, { label: 'Restablecer' }) === null) return;
     await this.ui.run(async () => {
-      this.ui.accesses.set([await this.api.post<StudentAccess>(`/alumnos/${d.alumno.id}/acceso`)]);
+      await this.api.post<StudentAccess>(`/alumnos/${d.alumno.id}/acceso`);
       await this.load();
-    });
+    }, 'Listo: entra con su documento como usuario y contraseña');
   }
   async remove(student: Student): Promise<void> {
     if (await this.ui.ask('Eliminar estudiante', `Se eliminará a ${student.apellidos}, ${student.nombres}. Solo es posible si no tiene asistencias, notas ni pagos.`, { label: 'Eliminar', danger: true }) === null) return;

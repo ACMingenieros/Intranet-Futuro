@@ -63,7 +63,7 @@ export interface Results {
   desde: string; hasta: string;
   mataderos: { id: string; fecha: string; titulo: string; maximo: number }[];
   alumnos: { alumnoId: string; dni: string; nombres: string; apellidos: string; aula: string;
-    notas: Record<string, number>; total: number; maximo: number; rendidos: number }[];
+    notas: Record<string, number>; total: number; maximo: number; rendidos: number; esperados: number; noRendidos: number }[];
 }
 export interface Charge {
   id: string; alumnoId: string; dni: string; nombres: string; apellidos: string; aula: string; aulaId: string;
@@ -95,5 +95,5 @@ export interface RoleRow {
   id: string; nombre: string; descripcion: string | null; superadmin: boolean; usuarios: number; permisos: Permission[];
 }
 export interface PermissionInfo { codigo: Permission; grupo: string; descripcion: string; }
-/** Acceso al portal del alumno: la contraseña temporal solo llega una vez. */
-export interface StudentAccess { alumnoId: string; alumno: string; usuario: string; clave: string; }
+/** Acceso al portal del alumno: usuario y contraseña inicial = su documento. El personal no ve contraseñas. */
+export interface StudentAccess { alumnoId: string; alumno: string; usuario: string; }

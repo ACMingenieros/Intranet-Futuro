@@ -99,7 +99,7 @@ public class AlumnoService {
         return out;
     }
 
-    /** Registra al alumno y crea su acceso al portal; la contraseña temporal se devuelve una sola vez. */
+    /** Registra al alumno y crea su acceso al portal: usuario y contraseña inicial = su documento. */
     @Transactional
     public CuentaAlumnoService.Acceso crear(Datos d) {
         Datos x = validar(d);
@@ -223,7 +223,7 @@ public class AlumnoService {
                        cobro_desde = :cobro
                  WHERE id = :id
                 """, p);
-        if (!x.dni().equals(before.get("dni"))) cuentas.sincronizar(id, x.dni());
+        if (!x.dni().equals(before.get("dni"))) cuentas.sincronizar(id, (String) before.get("dni"), x.dni());
         // Historial de aulas: el primer tramo empieza en la fecha de alta.
         db.run("""
                 UPDATE alumno_aula SET desde = :alta

@@ -124,8 +124,8 @@ export class StudentImport {
     this.error.set('');
     try {
       const done = await this.api.post<Review>('/importar/alumnos', { filas: this.table, confirmar: true });
-      this.ui.notify(`Importación lista: ${done.creados} nuevos y ${done.actualizados} actualizados`);
-      if (done.accesos?.length) this.ui.accesses.set(done.accesos);
+      const portal = done.creados ? '. Los nuevos entran al portal con su documento como usuario y contraseña' : '';
+      this.ui.notify(`Importación lista: ${done.creados} nuevos y ${done.actualizados} actualizados${portal}`);
       this.ui.paymentsChanged.update(n => n + 1);
       this.imported.emit();
     } catch (e) {
