@@ -19,15 +19,16 @@ export function toAnswers(cells: string[]): string | null {
   template: `
     <app-modal title="Importar alternativas marcadas" [wide]="true" (closed)="closed.emit()">
       @if (!lines()) {
-        <ol class="steps">
-          <li><button type="button" class="btn" (click)="template()">Descargar plantilla con los alumnos</button></li>
-          <li>Formato: primera columna <b>DNI o nombre completo</b>; luego una columna por pregunta (P1 a P{{ questions() }}) con A, B, C, D, E o vacío.</li>
-          <li><label class="field">Sube el archivo (.xlsx o .csv)<input type="file" accept=".xlsx,.csv,.txt" (change)="file($event)" [disabled]="busy()" /></label></li>
-        </ol>
-        <label class="field">…o pega las celdas desde Excel<textarea rows="5" name="pasted" [(ngModel)]="pasted" spellcheck="false" placeholder="70000001&#9;A&#9;C"></textarea></label>
-        <div class="form-actions"><button type="button" class="btn btn-primary" [disabled]="busy() || !pasted.trim()" (click)="check(parse())">Revisar lo pegado</button></div>
+        <div class="exam-import-intro"><div><p>Sube las respuestas de tus alumnos para registrarlas de una vez.</p><small>Usa una columna de DNI o nombre y una columna por pregunta.</small></div><span class="exam-question-count">{{ questions() }} preguntas</span></div>
+        <div class="exam-import-grid">
+          <section class="exam-import-card"><div class="exam-import-card-heading"><span class="exam-step">1</span><div><h3>Descarga la plantilla</h3><p>Ya incluye los alumnos y preguntas de este matadero.</p></div></div><button type="button" class="btn" (click)="template()">Descargar plantilla</button></section>
+          <section class="exam-import-card"><div class="exam-import-card-heading"><span class="exam-step">2</span><div><h3>Sube el archivo completo</h3><p>Completa la plantilla y guárdala como .xlsx o .csv.</p></div></div><label class="btn exam-import-file">{{ busy() ? 'Leyendo archivo…' : 'Seleccionar archivo' }}<input type="file" accept=".xlsx,.csv,.txt" (change)="file($event)" [disabled]="busy()" /></label>@if (fileName()) { <small class="exam-file-name" [title]="fileName()">{{ fileName() }}</small> }</section>
+        </div>
+        <div class="exam-import-divider"><span>O pega las celdas copiadas desde Excel</span></div>
+        <label class="field exam-paste-field">Respuestas copiadas<textarea rows="4" name="pasted" [(ngModel)]="pasted" spellcheck="false" placeholder="DNI o nombre&#9;P1&#9;P2&#10;70000001&#9;A&#9;C"></textarea><small>Primera columna: DNI o nombre completo. Luego, una columna por pregunta con A, B, C, D, E o vacío.</small></label>
+        <div class="form-actions exam-import-actions"><button type="button" class="btn btn-primary" [disabled]="busy() || !pasted.trim()" (click)="check(parse())">{{ busy() ? 'Revisando…' : 'Revisar respuestas pegadas' }}</button></div>
       } @else {
-        <p class="summary-line"><span class="tag green">{{ ready().length }} por importar</span><span class="tag amber">{{ overwrites() }} reemplazan respuestas</span><span class="tag" [class.red]="withErrors()">{{ withErrors() }} con error</span></p>
+        <div class="exam-import-summary"><div><strong>{{ lines()?.length }}</strong><span>filas detectadas</span></div><div class="good"><strong>{{ ready().length }}</strong><span>listas para importar</span></div><div class="warning"><strong>{{ overwrites() }}</strong><span>reemplazarán respuestas</span></div><div [class.bad]="withErrors()"><strong>{{ withErrors() }}</strong><span>con errores</span></div></div>
         <div class="table-wrap import-table"><table>
           <thead><tr><th>Importar</th><th>DNI o nombre</th><th>Alumno encontrado</th>@for (q of numbers(); track q) { <th>P{{ q }}</th> }<th>Observación</th><th></th></tr></thead>
           <tbody>
@@ -48,7 +49,7 @@ export function toAnswers(cells: string[]): string | null {
       @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
       @if (lines()) {
         <div class="form-actions">
-          <button type="button" class="btn" (click)="lines.set(null); error.set('')">Elegir otro archivo</button>
+          <button type="button" class="btn" (click)="lines.set(null); error.set(''); fileName.set('')">Elegir otro archivo</button>
           @if (withErrors()) { <button type="button" class="btn" [disabled]="busy()" (click)="dropErrors()">Quitar filas con error</button> }
           <button type="button" class="btn btn-primary" [disabled]="busy() || withErrors() > 0 || !ready().length" (click)="confirm()">Importar {{ ready().length }} fila(s)</button>
         </div>
@@ -66,6 +67,7 @@ export class ExamImport {
   readonly lines = signal<Line[] | null>(null);
   readonly busy = signal(false);
   readonly error = signal('');
+  readonly fileName = signal('');
   pasted = '';
 
   numbers(): number[] { return Array.from({ length: this.questions() }, (_, i) => i + 1); }
@@ -80,6 +82,7 @@ export class ExamImport {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     if (!file) return;
+    this.fileName.set(file.name);
     this.busy.set(true);
     this.error.set('');
     try { await this.check(await this.api.readTable(file)); }

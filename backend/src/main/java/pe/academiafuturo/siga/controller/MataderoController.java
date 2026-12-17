@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import pe.academiafuturo.siga.common.Excel;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -46,8 +47,10 @@ public class MataderoController {
 
     @GetMapping("/mataderos")
     public List<Map<String, Object>> listar(@RequestParam(required = false) LocalDate desde,
-                                            @RequestParam(required = false) LocalDate hasta) {
-        return mataderos.listar(desde, hasta);
+                                            @RequestParam(required = false) LocalDate hasta,
+                                            @RequestParam(required = false) UUID aulaId,
+                                            @RequestParam(required = false) String estado) {
+        return mataderos.listar(desde, hasta, aulaId, estado);
     }
 
     @GetMapping("/mataderos/resultados")
@@ -60,6 +63,18 @@ public class MataderoController {
     @GetMapping("/mataderos/{id}")
     public Map<String, Object> detalle(@PathVariable UUID id) {
         return mataderos.detalle(id);
+    }
+
+    @GetMapping("/mataderos/plantilla-preguntas")
+    @PreAuthorize("hasAuthority('MATADERO_GESTIONAR')")
+    public ResponseEntity<byte[]> plantillaPreguntas() {
+        byte[] content = new Excel.Libro()
+                .hoja("Preguntas", List.of("Curso", "Enunciado", "Respuesta correcta"),
+                        List.of(List.of("", "", "")))
+                .opciones(0, 1, 500, 2, 2, "A", "B", "C", "D", "E")
+                .ancho(0, 0, 28).ancho(0, 1, 64).ancho(0, 2, 24)
+                .bytes();
+        return Descargas.xlsx("formato-preguntas-matadero.xlsx", content);
     }
 
     @PostMapping("/mataderos")

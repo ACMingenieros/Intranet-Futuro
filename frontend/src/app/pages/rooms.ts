@@ -13,9 +13,14 @@ import { addMinutes } from './panel';
   imports: [FormsModule, Modal],
   template: `
     <div class="page-title"><div><h1>Aulas y ciclos</h1><p>El nombre del aula debe decir turno y ubicación. La hora de entrada decide quién llega tarde.</p></div>
-      <div class="title-actions"><button type="button" class="btn" (click)="openCycle(null)">Nuevo ciclo</button><button type="button" class="btn btn-primary" (click)="openRoom(null)">Nueva aula</button></div>
+      <div class="title-actions">@if (tab() === 'aulas') { <button type="button" class="btn btn-primary" (click)="openRoom(null)">Nueva aula</button> } @else { <button type="button" class="btn btn-primary" (click)="openCycle(null)">Nuevo ciclo</button> }</div>
     </div>
-    <section class="surface"><div class="section-heading"><div><h2>Aulas</h2></div></div><div class="table-wrap"><table>
+    <div class="tabs rooms-tabs" role="tablist" aria-label="Organización académica">
+      <button type="button" role="tab" id="rooms-tab-aulas" aria-controls="rooms-panel-aulas" [attr.aria-selected]="tab() === 'aulas'" (click)="tab.set('aulas')">Aulas <span class="rooms-tab-count">{{ rooms().length }}</span></button>
+      <button type="button" role="tab" id="rooms-tab-ciclos" aria-controls="rooms-panel-ciclos" [attr.aria-selected]="tab() === 'ciclos'" (click)="tab.set('ciclos')">Ciclos <span class="rooms-tab-count">{{ cycles().length }}</span></button>
+    </div>
+    @if (tab() === 'aulas') {
+    <section class="surface" role="tabpanel" id="rooms-panel-aulas" aria-labelledby="rooms-tab-aulas"><div class="section-heading"><div><h2>Aulas</h2></div></div><div class="table-wrap"><table>
       <thead><tr><th>Aula</th><th>Ciclo</th><th>Entrada</th><th>Puntual hasta</th><th>Alumnos activos</th><th>Estado</th><th></th></tr></thead>
       <tbody>
         @for (r of rooms(); track r.id) {
@@ -24,7 +29,8 @@ import { addMinutes } from './panel';
         } @empty { <tr><td colspan="7" class="empty">Todavía no hay aulas.</td></tr> }
       </tbody>
     </table></div></section>
-    <section class="surface"><div class="section-heading"><div><h2>Ciclos</h2></div></div><div class="table-wrap"><table>
+    } @else {
+    <section class="surface" role="tabpanel" id="rooms-panel-ciclos" aria-labelledby="rooms-tab-ciclos"><div class="section-heading"><div><h2>Ciclos</h2></div></div><div class="table-wrap"><table>
       <thead><tr><th>Ciclo</th><th>Inicio</th><th>Fin</th><th>Aulas</th><th>Estado</th><th></th></tr></thead>
       <tbody>
         @for (c of cycles(); track c.id) {
@@ -33,6 +39,7 @@ import { addMinutes } from './panel';
         } @empty { <tr><td colspan="6" class="empty">Todavía no hay ciclos. Son opcionales.</td></tr> }
       </tbody>
     </table></div></section>
+    }
     @if (roomOpen()) {
       <app-modal [title]="roomId ? 'Editar aula' : 'Nueva aula'" (closed)="roomOpen.set(false)">
         <form class="form" (ngSubmit)="saveRoom()">
@@ -67,6 +74,7 @@ export class RoomsPage {
   readonly cycles = signal<Cycle[]>([]);
   readonly roomOpen = signal(false);
   readonly cycleOpen = signal(false);
+  readonly tab = signal<'aulas' | 'ciclos'>('aulas');
   readonly error = signal('');
   roomId = ''; cycleId = '';
   room = { nombre: '', cicloId: '', horaEntrada: '08:00', toleranciaMin: 10, activa: true };
@@ -86,6 +94,7 @@ export class RoomsPage {
     await Promise.all([this.load(), this.ui.run(() => this.auth.loadMe())]);
   }
   openRoom(r: Room | null): void {
+    this.tab.set('aulas');
     this.roomId = r?.id ?? '';
     this.room = r ? { nombre: r.nombre, cicloId: r.cicloId ?? '', horaEntrada: r.horaEntrada, toleranciaMin: r.toleranciaMin, activa: r.activa }
       : { nombre: '', cicloId: this.cycles().find(c => c.activo)?.id ?? '', horaEntrada: '08:00', toleranciaMin: 10, activa: true };
@@ -93,6 +102,7 @@ export class RoomsPage {
     this.roomOpen.set(true);
   }
   openCycle(c: Cycle | null): void {
+    this.tab.set('ciclos');
     this.cycleId = c?.id ?? '';
     this.cycle = c ? { nombre: c.nombre, inicio: c.inicio, fin: c.fin, activo: c.activo } : { nombre: '', inicio: today(), fin: today(), activo: true };
     this.error.set('');

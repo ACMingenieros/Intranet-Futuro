@@ -107,10 +107,12 @@ public class MataderoService {
         return Db.p("todas", user.todasLasAulas(), "aulas", Db.ids(user.aulas()));
     }
 
-    public List<Map<String, Object>> listar(LocalDate desde, LocalDate hasta) {
+    public List<Map<String, Object>> listar(LocalDate desde, LocalDate hasta, UUID aulaId, String estado) {
         var p = alcance();
         p.put("desde", desde == null ? null : desde.toString());
         p.put("hasta", hasta == null ? null : hasta.toString());
+        p.put("aulaId", aulaId);
+        p.put("estado", estado == null || estado.isBlank() ? null : estado);
         return db.list("""
                 SELECT m.id, m.fecha, m.titulo, m.estado,
                        (SELECT count(*) FROM pregunta q WHERE q.matadero_id = m.id) AS preguntas,
@@ -124,6 +126,9 @@ public class MataderoService {
                   FROM matadero m
                  WHERE (CAST(:desde AS date) IS NULL OR m.fecha >= CAST(:desde AS date))
                    AND (CAST(:hasta AS date) IS NULL OR m.fecha <= CAST(:hasta AS date))
+                   AND (CAST(:estado AS text) IS NULL OR m.estado = CAST(:estado AS text))
+                   AND (CAST(:aulaId AS uuid) IS NULL OR NOT EXISTS (SELECT 1 FROM matadero_aula x WHERE x.matadero_id = m.id)
+                        OR EXISTS (SELECT 1 FROM matadero_aula x WHERE x.matadero_id = m.id AND x.aula_id = CAST(:aulaId AS uuid)))
                    AND
                 """ + VISIBLE + " ORDER BY m.fecha DESC, m.creado_en DESC LIMIT 500", p);
     }

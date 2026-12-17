@@ -2,18 +2,20 @@ import { Component, computed, inject, input, OnInit, signal } from '@angular/cor
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Api, errorText } from '../core/api';
-import { num, today } from '../core/format';
+import { num, parseTable, today } from '../core/format';
 import { Course, ExamDetail, Room } from '../core/models';
 import { Ui } from '../core/ui';
+import { Modal } from '../shared/modal';
 
 interface Draft { cursoId: string; correcta: string; puntos: number | null; penalidad: number | null; enunciado: string; }
+interface ImportDraft extends Draft { courseName: string; line: number; error: string; }
 const MAX = 50;
 
 @Component({
   selector: 'app-exam-editor',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, Modal],
   template: `
-    <p><a [routerLink]="id() ? ['/mataderos', id()] : ['/mataderos']">‹ Volver</a></p>
+    <a class="btn exam-back" [routerLink]="id() ? ['/mataderos', id()] : ['/mataderos']"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6M9 12h12"/></svg>Volver a mataderos</a>
     <div class="page-title"><div><h1>{{ id() ? 'Editar matadero' : 'Nuevo matadero' }}</h1></div></div>
     @if (ready()) {
       <form class="form" (ngSubmit)="save()">
@@ -28,6 +30,7 @@ const MAX = 50;
         </section>
         <section class="surface padded">
           <div class="section-heading flush"><div><h2>Preguntas ({{ questions.length }})</h2><p>Puntaje máximo: {{ total() }}</p></div></div>
+          @if (!locked()) { <div class="exam-question-import"><div><strong>¿Ya tienes las preguntas en Excel?</strong><p>Importa varias preguntas en un solo paso con Curso, Enunciado y Respuesta correcta.</p></div><button type="button" class="btn" (click)="questionImportOpen.set(true)">Importar preguntas</button></div> }
           @if (locked()) { <p class="info-strip">Ya hay respuestas registradas: no puedes cambiar la cantidad de preguntas. Si corriges la clave, los puntos o la penalidad, todas las notas se recalculan y queda anotado.</p> }
           <div class="apply-all">
             <label class="field">Puntos para todas<input type="number" name="allPoints" [(ngModel)]="allPoints" min="0" max="1000" step="0.01" /></label>
@@ -53,6 +56,28 @@ const MAX = 50;
         @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
         <div class="form-actions"><a class="btn" [routerLink]="id() ? ['/mataderos', id()] : ['/mataderos']">Cancelar</a><button type="submit" class="btn btn-primary" [disabled]="busy()">Guardar matadero</button></div>
       </form>
+      @if (questionImportOpen()) {
+        <app-modal title="Importar preguntas" [wide]="true" (closed)="questionImportOpen.set(false)">
+          @if (!importPreview().length) {
+            <div class="exam-import-intro"><div><p>Carga las preguntas que formarán parte de este matadero.</p><small>Elige un archivo Excel o pega las celdas. Se asignará 1 punto y 0 de penalidad a cada pregunta.</small></div></div>
+            <div class="exam-import-grid">
+              <section class="exam-import-card"><div class="exam-import-card-heading"><span class="exam-step">1</span><div><h3>Descarga el formato</h3><p>Incluye las columnas Curso, Enunciado y Respuesta correcta.</p></div></div><button type="button" class="btn" (click)="downloadQuestionTemplate()">Descargar formato Excel</button></section>
+              <section class="exam-import-card"><div class="exam-import-card-heading"><span class="exam-step">2</span><div><h3>Selecciona tu archivo</h3><p>Sube un archivo .xlsx con las preguntas completas.</p></div></div><label class="btn exam-import-file">{{ importBusy() ? 'Leyendo archivo…' : 'Elegir archivo Excel' }}<input type="file" accept=".xlsx" (change)="questionFile($event)" [disabled]="importBusy()" /></label>@if (fileName()) { <small class="exam-file-name" [title]="fileName()">{{ fileName() }}</small> }</section>
+            </div>
+            <div class="exam-import-divider"><span>O pega las celdas desde Excel</span></div>
+            <label class="field exam-paste-field">Preguntas copiadas<textarea rows="4" name="pastedQuestions" [(ngModel)]="pastedQuestions" spellcheck="false" placeholder="Curso&#9;Enunciado&#9;Respuesta correcta&#10;Álgebra&#9;Ejemplo de pregunta&#9;A"></textarea><small>Orden de columnas: Curso, Enunciado y respuesta correcta (A–E). Puedes incluir encabezados.</small></label>
+            <div class="form-actions exam-import-actions"><button type="button" class="btn btn-primary" [disabled]="importBusy() || !pastedQuestions.trim()" (click)="checkQuestionTable(parseQuestions())">{{ importBusy() ? 'Revisando…' : 'Revisar preguntas pegadas' }}</button></div>
+          } @else {
+            <div class="exam-import-summary"><div><strong>{{ importPreview().length }}</strong><span>filas detectadas</span></div><div class="good"><strong>{{ importReady().length }}</strong><span>listas para agregar</span></div><div class="bad"><strong>{{ importPreview().length - importReady().length }}</strong><span>con observaciones</span></div><div><strong>{{ questions.length + importReady().length }}/{{ max }}</strong><span>preguntas en total</span></div></div>
+            <div class="exam-import-preview"><div class="section-heading"><div><strong>Revisa antes de agregar</strong><p>Las filas con observaciones no se incluirán.</p></div></div>
+              <div class="table-wrap"><table><thead><tr><th>Curso</th><th>Enunciado</th><th>Correcta</th><th>Revisión</th></tr></thead><tbody>@for (row of importPreview(); track row.line) { <tr><td>{{ row.courseName || '—' }}</td><td>{{ row.enunciado || '—' }}</td><td>{{ row.correcta || '—' }}</td><td>{{ row.error || 'Lista' }}</td></tr> }</tbody></table></div>
+            </div>
+            @if (importError()) { <p class="form-error" role="alert">{{ importError() }}</p> }
+            <div class="form-actions exam-import-actions"><button type="button" class="btn" (click)="importPreview.set([]); importError.set(''); fileName.set('')">Elegir otro archivo</button><button type="button" class="btn btn-primary" [disabled]="!importReady().length" (click)="appendImported()">Agregar {{ importReady().length }} pregunta(s)</button></div>
+          }
+          @if (importError() && !importPreview().length) { <p class="form-error" role="alert">{{ importError() }}</p> }
+        </app-modal>
+      }
     } @else if (error()) { <p class="form-error">{{ error() }}</p> } @else { <p class="empty">Cargando…</p> }
   `,
 })
@@ -67,6 +92,11 @@ export class ExamEditorPage implements OnInit {
   readonly busy = signal(false);
   readonly error = signal('');
   readonly locked = signal(false);
+  readonly importBusy = signal(false);
+  readonly importError = signal('');
+  readonly importPreview = signal<ImportDraft[]>([]);
+  readonly fileName = signal('');
+  readonly questionImportOpen = signal(false);
   readonly courses = signal<Course[]>([]);
   readonly rooms = signal<Room[]>([]);
   readonly chosen = signal<string[]>([]);
@@ -74,9 +104,13 @@ export class ExamEditorPage implements OnInit {
   title = '';
   allPoints: number | null = null;
   allPenalty: number | null = null;
+  pastedQuestions = '';
   questions: Draft[] = [this.blank(), this.blank()];
 
   total(): string { return num(this.questions.reduce((sum, q) => sum + (Number(q.puntos) || 0), 0)); }
+  importReady(): ImportDraft[] { return this.importPreview().filter(row => !row.error); }
+  parseQuestions(): string[][] { return parseTable(this.pastedQuestions); }
+  downloadQuestionTemplate(): void { void this.ui.run(() => this.api.download('/mataderos/plantilla-preguntas')); }
   private blank(from?: Draft): Draft {
     return { cursoId: from?.cursoId ?? '', correcta: '', puntos: from?.puntos ?? 1, penalidad: from?.penalidad ?? 0, enunciado: '' };
   }
@@ -103,6 +137,50 @@ export class ExamEditorPage implements OnInit {
   toggleRoom(id: string): void { this.chosen.update(list => list.includes(id) ? list.filter(x => x !== id) : [...list, id]); }
   add(): void { this.questions = [...this.questions, this.blank(this.questions[this.questions.length - 1])]; }
   remove(index: number): void { this.questions = this.questions.filter((_, i) => i !== index); }
+  async questionFile(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    this.fileName.set(file.name);
+    this.importBusy.set(true); this.importError.set(''); this.importPreview.set([]);
+    try {
+      const table = await this.api.readTable(file);
+      this.checkQuestionTable(table);
+    } catch (e) { this.importError.set(errorText(e)); }
+    finally { this.importBusy.set(false); input.value = ''; }
+  }
+  checkQuestionTable(table: string[][]): void {
+    this.importError.set(''); this.importPreview.set([]);
+    try {
+      if (!table.length) throw new Error('El archivo no contiene filas.');
+      const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+      const first = table[0].map(normalize);
+      const hasHeader = first.some(cell => ['curso', 'enunciado', 'respuesta correcta', 'correcta'].includes(cell));
+      let indexes = { course: 0, prompt: 1, answer: 2 };
+      if (hasHeader) {
+        const answerIndex = first.findIndex(cell => ['respuesta correcta', 'correcta', 'respuesta'].includes(cell));
+        indexes = { course: first.indexOf('curso'), prompt: first.indexOf('enunciado'), answer: answerIndex };
+        if (indexes.course < 0 || indexes.prompt < 0 || indexes.answer < 0) throw new Error('La primera fila debe tener los encabezados Curso, Enunciado y Respuesta correcta.');
+      }
+      const lines = table.slice(hasHeader ? 1 : 0).map((cells, index): ImportDraft => {
+        const courseName = (cells[indexes.course] ?? '').trim();
+        const enunciado = (cells[indexes.prompt] ?? '').trim();
+        const correcta = (cells[indexes.answer] ?? '').trim().toUpperCase();
+        const course = this.courses().find(item => normalize(item.nombre) === normalize(courseName));
+        const errors = [!course ? 'Curso no encontrado' : '', !enunciado ? 'Falta el enunciado' : '', !/^[A-E]$/.test(correcta) ? 'Respuesta correcta debe ser A, B, C, D o E' : ''].filter(Boolean);
+        return { line: index + 1 + (hasHeader ? 1 : 0), courseName, cursoId: course?.id ?? '', enunciado, correcta, puntos: 1, penalidad: 0, error: errors.join(' · ') };
+      }).filter(row => row.courseName || row.enunciado || row.correcta);
+      if (!lines.length) throw new Error('No se encontraron preguntas debajo de los encabezados.');
+      this.importPreview.set(lines);
+    } catch (e) { this.importError.set(errorText(e)); }
+  }
+  appendImported(): void {
+    const ready = this.importReady();
+    if (this.questions.length + ready.length > this.max) { this.importError.set(`Solo puedes registrar hasta ${this.max} preguntas.`); return; }
+    const emptyDrafts = this.questions.every(q => !q.cursoId && !q.correcta && !q.enunciado);
+    this.questions = [...(emptyDrafts ? [] : this.questions), ...ready.map(({ cursoId, correcta, enunciado, puntos, penalidad }) => ({ cursoId, correcta, enunciado, puntos, penalidad }))];
+    this.importPreview.set([]); this.importError.set(''); this.pastedQuestions = ''; this.fileName.set(''); this.questionImportOpen.set(false);
+  }
   applyAll(): void {
     for (const q of this.questions) {
       if (this.allPoints !== null) q.puntos = this.allPoints;

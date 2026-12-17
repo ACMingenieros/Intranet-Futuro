@@ -2,47 +2,60 @@ import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Api } from '../core/api';
 import { Auth } from '../core/auth';
-import { Room } from '../core/models';
+import { today } from '../core/format';
+import { Ref } from '../core/models';
 import { Ui } from '../core/ui';
 
-export interface Slot { id: string; aulaId: string; aula: string; diaSemana: number; horaInicio: string; horaFin: string; curso: string; }
-export const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+interface CalendarItem { aulaId: string; aula: string; fecha: string; hayClase: boolean; detalle: string | null; sinClases: boolean; }
+const DAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+const DAYS_FULL = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 
-/** Horarios por aula. Con HORARIOS_GESTIONAR se pueden agregar y quitar bloques; los demás solo leen. */
 @Component({
-  selector: 'app-schedules',
-  imports: [FormsModule],
+  selector: 'app-schedules', imports: [FormsModule],
   template: `
-    <div class="page-title"><div><h1>Horarios</h1><p>Qué curso se dicta en cada aula y a qué hora. La lista de cada día se cierra cuando termina el último bloque.</p></div></div>
-    <section class="surface padded narrow-card">
-      <label class="field">Aula<select name="aula" [ngModel]="roomId()" (ngModelChange)="roomId.set($event); void load()">
-        <option value="">Todas</option>@for (r of rooms(); track r.id) { <option [value]="r.id">{{ r.nombre }}</option> }
-      </select></label>
+    <div class="page-title"><div><h1>Calendario de clases</h1><p>Programa días con clases o sin clases.</p></div>
+      @if (manage()) { <div class="title-actions"><button type="button" class="btn" (click)="open('sin-clases')">No hay clases</button><button type="button" class="btn btn-primary" (click)="open()">Programar clases</button></div> }
+    </div>
+    <section class="surface schedule-calendar">
+      <header class="schedule-calendar-head"><div class="schedule-month-nav"><button class="btn" type="button" aria-label="Mes anterior" (click)="moveMonth(-1)">‹</button><h2>{{ monthLabel() }}</h2><button class="btn" type="button" aria-label="Mes siguiente" (click)="moveMonth(1)">›</button></div>
+        <select class="schedule-room-filter" aria-label="Filtrar calendario por aula" [ngModel]="roomFilter()" (ngModelChange)="roomFilter.set($event); load()"><option value="">Todas las aulas</option>@for (room of rooms(); track room.id) { <option [value]="room.id">{{ room.nombre }}</option> }</select>
+      </header>
+      <div class="schedule-calendar-grid schedule-weekdays">@for (d of weekdays; track d) { <span>{{ d }}</span> }</div>
+      <div class="schedule-calendar-grid schedule-days">
+        @for (d of monthDays(); track d.date) {
+          <button type="button" class="schedule-day" [class.outside]="!d.current" [class.selected]="selectedDate() === d.date" [class.has-classes]="dayHasClasses(d.date)" [class.no-classes]="dayHasNoClasses(d.date)" (click)="selectedDate.set(d.date)">
+            <span class="schedule-day-number">{{ d.number }}</span>
+            @if (dayHasNoClasses(d.date)) { <small>Sin clases</small> }
+            @else if (dayHasClasses(d.date)) { <small>Hay clases</small> }
+          </button>
+        }
+      </div>
+      <footer class="schedule-legend"><span><i class="legend-class"></i>Hay clases</span><span><i class="legend-off"></i>Sin clases</span></footer>
     </section>
-    <section class="surface">
-      <div class="table-wrap"><table>
-        <thead><tr><th>Aula</th><th>Día</th><th>Desde</th><th>Hasta</th><th>Curso</th>@if (manage()) { <th></th> }</tr></thead>
-        <tbody>
-          @for (s of slots(); track s.id) {
-            <tr><td>{{ s.aula }}</td><td>{{ dia(s.diaSemana) }}</td><td>{{ s.horaInicio }}</td><td>{{ s.horaFin }}</td><td>{{ s.curso }}</td>
-              @if (manage()) { <td class="row-actions"><button type="button" class="btn" (click)="remove(s)">Eliminar</button></td> }
-            </tr>
-          } @empty { <tr><td [attr.colspan]="manage() ? 6 : 5" class="empty">No hay horarios cargados.</td></tr> }
-        </tbody>
-      </table></div>
+    <section class="surface schedule-selected"><div class="section-heading"><div><h2>{{ selectedDateLabel() }}</h2><p>{{ selectedItems().length }} aula(s)</p></div>
+      @if (manage() && selectedItems().some(i => i.sinClases)) { <button type="button" class="btn" (click)="restoreClasses()">Restablecer clases</button> }
+    </div>
+      @if (selectedItems().length) { <div class="schedule-day-list">@for (item of selectedItems(); track item.aulaId) { <article><strong>{{ item.aula }}</strong><span>{{ item.sinClases ? 'Sin clases' : (item.detalle || 'Hay clases') }}</span>@if (item.sinClases && manage()) { <button class="btn" type="button" (click)="restoreClass(item)">Restablecer</button> }</article> }</div> }
+      @else { <p class="empty">No hay clases programadas para esta fecha.</p> }
     </section>
-    @if (manage()) {
-      <section class="surface padded narrow-card">
-        <h2>Agregar horario</h2>
-        <form class="form" (ngSubmit)="add()">
-          <label class="field">Aula<select name="aulaNueva" [(ngModel)]="form.aulaId" required>@for (r of rooms(); track r.id) { <option [value]="r.id">{{ r.nombre }}</option> }</select></label>
-          <label class="field">Día<select name="dia" [(ngModel)]="form.diaSemana">@for (d of dias; track $index) { <option [value]="$index + 1">{{ d }}</option> }</select></label>
-          <label class="field">Hora de inicio<input type="time" name="inicio" [(ngModel)]="form.horaInicio" required /></label>
-          <label class="field">Hora de fin<input type="time" name="fin" [(ngModel)]="form.horaFin" required /></label>
-          <label class="field">Curso<input name="curso" [(ngModel)]="form.curso" maxlength="120" required /></label>
-          <div class="form-actions"><button type="submit" class="btn btn-primary" [disabled]="busy()">Agregar horario</button></div>
-        </form>
-      </section>
+
+    @if (dialog()) {
+      <div class="schedule-dialog-backdrop" (click)="dialog.set('')">
+        <section class="schedule-dialog surface" role="dialog" aria-modal="true" [attr.aria-label]="dialogTitle()" (click)="$event.stopPropagation()">
+          <header class="modal-head"><h2>{{ dialogTitle() }}</h2><button type="button" class="modal-close" aria-label="Cerrar" (click)="dialog.set('')">×</button></header>
+          <form class="form schedule-form" (ngSubmit)="save()">
+            @if (dialog() === 'clases') {
+              <div class="schedule-form-dates"><label class="field">Desde<input type="date" name="desde" [(ngModel)]="form.from" required /></label><label class="field">Hasta<input type="date" name="hasta" [(ngModel)]="form.to" [min]="form.from" required /></label></div>
+              <fieldset class="schedule-days-select"><legend>Días de clase</legend><div>@for (day of weekdaysFull; track $index) { <label><input type="checkbox" [checked]="form.days.includes($index + 1)" (change)="toggleDay($index + 1, $any($event.target).checked)" />{{ day }}</label> }</div></fieldset>
+            } @else { <label class="field">Fecha<input type="date" name="fechaSinClases" [(ngModel)]="form.from" required /></label> }
+            <div class="field"><span>Aulas</span><details class="schedule-room-combo"><summary>{{ roomSummary() }}</summary><div class="schedule-room-menu"><input type="search" name="buscarAula" [(ngModel)]="roomSearch" placeholder="Escribe para buscar aulas" aria-label="Buscar aulas" />@for (room of filteredRooms(); track room.id) { <label><input type="checkbox" [checked]="form.rooms.includes(room.id)" (change)="toggleRoom(room.id, $any($event.target).checked)" />{{ room.nombre }}</label> }@if (!filteredRooms().length) { <small>No se encontraron aulas.</small> }</div></details>@if (form.rooms.length) { <div class="schedule-room-chips">@for (id of form.rooms; track id) { <button type="button" class="chip" (click)="toggleRoom(id, false)">{{ roomName(id) }} <b aria-hidden="true">×</b></button> }</div> }</div>
+            @if (dialog() === 'clases') { <div class="schedule-form-dates"><label class="field">Hora de inicio<input type="time" name="inicio" [(ngModel)]="form.start" required /></label><label class="field">Hora de fin<input type="time" name="fin" [(ngModel)]="form.end" required /></label></div> }
+            @else { <label class="field">Motivo (opcional)<input name="reason" [(ngModel)]="form.reason" maxlength="160" placeholder="Feriado, suspensión…" /></label> }
+            @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
+            <div class="form-actions"><button type="button" class="btn" (click)="dialog.set('')">Cancelar</button><button type="submit" class="btn btn-primary" [disabled]="busy()">Guardar</button></div>
+          </form>
+        </section>
+      </div>
     }
   `,
 })
@@ -50,45 +63,88 @@ export class SchedulesPage implements OnInit {
   private readonly api = inject(Api);
   private readonly auth = inject(Auth);
   private readonly ui = inject(Ui);
-  readonly dias = DIAS;
   readonly manage = computed(() => this.auth.can('HORARIOS_GESTIONAR'));
-  readonly rooms = signal<Room[]>([]);
-  readonly roomId = signal('');
-  readonly slots = signal<Slot[]>([]);
+  readonly weekdays = DAYS;
+  readonly weekdaysFull = DAYS_FULL;
+  readonly rooms = signal<Ref[]>([]);
+  readonly entries = signal<CalendarItem[]>([]);
+  readonly roomFilter = signal('');
+  readonly selectedDate = signal(today());
+  readonly dialog = signal('');
+  readonly error = signal('');
   readonly busy = signal(false);
-  form = { aulaId: '', diaSemana: 1, horaInicio: '', horaFin: '', curso: '' };
+  roomSearch = '';
+  readonly month = signal(today().slice(0, 7) + '-01');
+  form = this.emptyForm();
+  readonly monthLabel = computed(() => new Intl.DateTimeFormat('es-PE', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(this.month() + 'T12:00:00Z')));
+  readonly monthDays = computed(() => {
+    const month = this.month();
+    const start = new Date(month + 'T12:00:00Z');
+    const mondayOffset = (start.getUTCDay() + 6) % 7;
+    start.setUTCDate(start.getUTCDate() - mondayOffset);
+    return Array.from({ length: 42 }, (_, i) => {
+      const day = new Date(start); day.setUTCDate(start.getUTCDate() + i);
+      const date = day.toISOString().slice(0, 10);
+      return { date, number: day.getUTCDate(), current: date.slice(0, 7) === month.slice(0, 7) };
+    });
+  });
+  readonly selectedItems = computed(() => this.entries().filter(e => e.fecha === this.selectedDate() && (!this.roomFilter() || e.aulaId === this.roomFilter())));
+  readonly selectedDateLabel = computed(() => new Intl.DateTimeFormat('es-PE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(this.selectedDate() + 'T12:00:00Z')));
+  dialogTitle(): string { return this.dialog() === 'sin-clases' ? 'No hay clases' : 'Programar clases'; }
 
   ngOnInit(): void { void this.load(); }
-
-  dia(n: number): string { return DIAS[n - 1] ?? ''; }
-
+  private emptyForm() { return { from: today(), to: today(), days: [1, 2, 3, 4, 5], rooms: [] as string[], start: '08:00', end: '10:00', reason: '' }; }
   async load(): Promise<void> {
     try {
-      if (!this.rooms().length) this.rooms.set(await this.api.get<Room[]>('/aulas'));
-      this.slots.set(await this.api.get<Slot[]>('/horarios', { aulaId: this.roomId() }));
-      if (!this.form.aulaId && this.rooms().length) this.form.aulaId = this.rooms()[0].id;
-    } catch (e) {
-      this.ui.error(e);
+      const [rooms, entries] = await Promise.all([
+        this.rooms().length ? Promise.resolve(this.rooms()) : this.api.get<Ref[]>('/horarios/aulas'),
+        this.api.get<CalendarItem[]>('/horarios', { desde: this.month(), hasta: this.lastDay(), aulaId: this.roomFilter() }),
+      ]);
+      this.rooms.set(rooms); this.entries.set(entries);
+      if (!this.form.rooms.length && rooms.length) this.form.rooms = [rooms[0].id];
+    } catch (error) {
+      this.ui.error(error);
     }
   }
-
-  async add(): Promise<void> {
-    this.busy.set(true);
-    const ok = await this.ui.run(() => this.api.post('/horarios', {
-      aulaId: this.form.aulaId, diaSemana: Number(this.form.diaSemana),
-      horaInicio: this.form.horaInicio, horaFin: this.form.horaFin, curso: this.form.curso,
-    }), 'Horario agregado');
-    this.busy.set(false);
-    if (ok) {
-      this.form.horaInicio = '';
-      this.form.horaFin = '';
-      this.form.curso = '';
+  private lastDay(): string { const date = new Date(this.month() + 'T12:00:00Z'); date.setUTCMonth(date.getUTCMonth() + 1); date.setUTCDate(0); return date.toISOString().slice(0, 10); }
+  dayHasClasses(date: string): boolean { return this.entries().some(e => e.fecha === date && e.hayClase && !e.sinClases); }
+  dayHasNoClasses(date: string): boolean { return this.entries().some(e => e.fecha === date && e.sinClases); }
+  moveMonth(delta: number): void { const d = new Date(this.month() + 'T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() + delta); const next = d.toISOString().slice(0, 7) + '-01'; this.month.set(next); this.selectedDate.set(next); void this.load(); }
+  open(kind: 'clases' | 'sin-clases' = 'clases'): void { const date = this.selectedDate(); const weekday = new Date(date + 'T12:00:00Z').getUTCDay() || 7; this.form = { ...this.emptyForm(), from: date, to: date, days: [weekday], rooms: this.roomFilter() ? [this.roomFilter()] : this.rooms().map(room => room.id) }; this.roomSearch = ''; this.error.set(''); this.dialog.set(kind); }
+  toggleDay(day: number, checked: boolean): void { this.form.days = checked ? [...new Set([...this.form.days, day])] : this.form.days.filter(d => d !== day); }
+  toggleRoom(id: string, checked: boolean): void { this.form.rooms = checked ? [...new Set([...this.form.rooms, id])] : this.form.rooms.filter(r => r !== id); }
+  filteredRooms(): Ref[] { const query = this.roomSearch.trim().toLocaleLowerCase(); return this.rooms().filter(room => room.nombre.toLocaleLowerCase().includes(query)); }
+  roomName(id: string): string { return this.rooms().find(room => room.id === id)?.nombre ?? 'Aula'; }
+  roomSummary(): string { if (!this.rooms().length) return 'No hay aulas disponibles'; return this.form.rooms.length === this.rooms().length ? 'Todas las aulas' : `${this.form.rooms.length} aula(s) seleccionada(s)`; }
+  async save(): Promise<void> {
+    if (!this.form.rooms.length) return this.error.set('Selecciona al menos un aula.');
+    if (this.dialog() === 'clases' && !this.form.days.length) return this.error.set('Selecciona al menos un día de clase.');
+    if (this.dialog() === 'clases' && (!this.form.start || !this.form.end || this.form.end <= this.form.start)) return this.error.set('Indica un rango de horas válido.');
+    this.busy.set(true); this.error.set('');
+    try {
+      if (this.dialog() === 'clases') {
+        await this.api.post('/horarios/clases', { desde: this.form.from, hasta: this.form.to, dias: this.form.days, aulas: this.form.rooms, horaInicio: this.form.start, horaFin: this.form.end });
+        this.ui.notify('Clases programadas');
+      } else {
+        const payload = { fecha: this.form.from, aulas: this.form.rooms, motivo: this.form.reason, confirmarRegistros: false };
+        const result = await this.api.post<{ requiereConfirmacion: boolean; asistencias: number }>('/horarios/sin-clases', payload);
+        if (result.requiereConfirmacion) {
+          const confirm = await this.ui.ask('Ya hay asistencias registradas',
+            `Hay ${result.asistencias} asistencia(s) en las aulas seleccionadas para esta fecha. Si marcas “No hay clases”, esas marcas se conservarán, pero el día dejará de contar como jornada con clases. ¿Deseas continuar?`,
+            { label: 'Marcar no hay clases', danger: true });
+          if (confirm === null) return;
+          await this.api.post('/horarios/sin-clases', { ...payload, confirmarRegistros: true });
+        }
+        this.ui.notify('Día sin clases guardado');
+      }
+      this.dialog.set('');
       await this.load();
+    } catch (error) {
+      this.ui.error(error);
+    } finally {
+      this.busy.set(false);
     }
   }
-
-  async remove(slot: Slot): Promise<void> {
-    if ((await this.ui.ask('Eliminar horario', `Se quitará «${slot.curso}» de ${slot.aula}, ${this.dia(slot.diaSemana)} de ${slot.horaInicio} a ${slot.horaFin}.`, { danger: true })) === null) return;
-    if (await this.ui.run(() => this.api.delete('/horarios/' + slot.id), 'Horario eliminado')) await this.load();
-  }
+  async restoreClass(item: CalendarItem): Promise<void> { if (await this.ui.run(() => this.api.delete(`/horarios/sin-clases?aulaId=${item.aulaId}&fecha=${item.fecha}`), 'Clases restablecidas')) await this.load(); }
+  async restoreClasses(): Promise<void> { for (const item of this.selectedItems().filter(i => i.sinClases)) await this.restoreClass(item); }
 }

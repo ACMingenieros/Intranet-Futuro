@@ -71,7 +71,6 @@ const MENU: Item[] = [
           <button type="button" class="mobile-menu-button" aria-label="Abrir menú" (click)="mobileMenu.set(!mobileMenu())">☰</button>
           <div class="header-context"><span class="header-overline">SIGA Futuro</span><strong>{{ title() }}</strong></div>
           <div class="header-actions">
-            @if (auth.can('EXPORTAR_TODO')) { <button type="button" class="btn export-all" [disabled]="exporting()" (click)="exportAll()" title="Descargar todos los datos en Excel">{{ exporting() ? 'Exportando…' : 'Exportar todo' }}</button> }
             <div class="popover-anchor">
                 <button type="button" class="icon-button" [attr.aria-expanded]="open() === 'bell'" [attr.aria-label]="'Avisos: ' + debtorCount() + ' pendientes'" (click)="toggle('bell')">
                   <svg class="nav-icon" aria-hidden="true"><use [attr.href]="spriteUrl('bell')" /></svg>
@@ -134,7 +133,6 @@ export class Shell {
   readonly collapsed = signal(false);
   readonly open = signal<'' | 'bell' | 'user'>('');
   readonly passwordOpen = signal(false);
-  readonly exporting = signal(false);
   readonly notices = signal<Notices | null>(null);
   readonly avisos = signal<Aviso[]>([]);
   /** Los deudores ya se muestran en su propia sección; aquí van los demás avisos. */
@@ -189,10 +187,5 @@ export class Shell {
   goDebtor(debtor: Debtor): void {
     this.open.set('');
     void this.router.navigate(['/pagos'], { queryParams: { alumno: debtor.alumnoId, vista: 'cuotas' } });
-  }
-  async exportAll(): Promise<void> {
-    this.exporting.set(true);
-    await this.ui.run(() => this.api.download('/exportar/todo'), 'Datos exportados');
-    this.exporting.set(false);
   }
 }

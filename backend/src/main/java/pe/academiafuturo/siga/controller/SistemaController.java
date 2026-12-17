@@ -60,7 +60,7 @@ public class SistemaController {
 
     /** Convierte un XLSX o CSV en filas para revisarlas antes de importar. */
     @PostMapping(value = "/importar/leer", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasAnyAuthority('ALUMNOS_GESTIONAR', 'MATADERO_RESPUESTAS')")
+    @PreAuthorize("hasAnyAuthority('ALUMNOS_GESTIONAR', 'MATADERO_RESPUESTAS', 'MATADERO_GESTIONAR', 'APODERADOS')")
     public Map<String, Object> leer(@RequestParam("archivo") MultipartFile archivo) throws IOException {
         return Map.of("filas", Excel.leer(archivo.getBytes()));
     }

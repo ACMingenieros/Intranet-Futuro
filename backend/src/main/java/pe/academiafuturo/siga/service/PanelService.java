@@ -41,6 +41,9 @@ public class PanelService {
         Set<UUID> chosen = new LinkedHashSet<>(aulaIds == null ? List.<UUID>of() : aulaIds);
         if (chosen.isEmpty()) throw ApiException.bad("Elige al menos un aula");
         if (!user.aulas().containsAll(chosen)) throw ApiException.forbidden("Solo puedes abrir aulas asignadas a tu usuario");
+        if (db.count("SELECT count(*) FROM aula WHERE id IN (:aulas) AND hay_clase(id,:hoy)",
+                Db.p("aulas", Db.ids(chosen), "hoy", reloj.hoy())) == 0)
+            throw ApiException.conflict("No hay clases programadas hoy en las aulas seleccionadas; no se puede abrir el registro.");
         verificarClave(user, clave);
         db.run("UPDATE sesion_renovacion SET panel_aulas = :aulas, panel_ultimo = now() WHERE id = :id",
                 Db.p("aulas", chosen.stream().map(UUID::toString).collect(Collectors.joining(",")), "id", user.sesionId()));
@@ -147,7 +150,11 @@ public class PanelService {
         UsuarioActual user = Actual.usuario();
         Set<UUID> open = new LinkedHashSet<>(user.panelAulas());
         open.retainAll(user.aulas());
-        return open;
+        if (open.isEmpty()) return open;
+        return db.list("SELECT id FROM aula WHERE id IN (:aulas) AND hay_clase(id,:hoy)",
+                        Db.p("aulas", Db.ids(open), "hoy", reloj.hoy())).stream()
+                .map(row -> (UUID) row.get("id"))
+                .collect(Collectors.toCollection(LinkedHashSet::new));
     }
 
     private String nombres(Set<UUID> aulas) {

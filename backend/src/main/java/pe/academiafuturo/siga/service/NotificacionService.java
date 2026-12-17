@@ -31,13 +31,14 @@ public class NotificacionService {
 
         if (!user.aulas().isEmpty()) {
             for (Map<String, Object> h : db.list("""
-                    SELECT a.nombre AS aula, h.curso, h.hora_inicio AS "horaInicio"
-                      FROM horario h JOIN aula a ON a.id = h.aula_id
-                     WHERE h.aula_id IN (:aulas) AND h.dia_semana = :dia AND h.hora_fin >= :ahora
-                     ORDER BY h.hora_inicio
-                    """, Db.p("aulas", Db.ids(user.aulas()), "dia", hoy.getDayOfWeek().getValue(), "ahora", reloj.hora()))) {
+                    SELECT a.nombre AS aula, h.hora_inicio AS "horaInicio"
+                      FROM calendario_clase h JOIN aula a ON a.id = h.aula_id
+                     WHERE h.aula_id IN (:aulas) AND h.dia_semana = :dia AND :hoy BETWEEN h.fecha_inicio AND h.fecha_fin AND h.hora_fin >= :ahora
+                       AND NOT EXISTS (SELECT 1 FROM calendario_sin_clase x WHERE x.aula_id=h.aula_id AND x.fecha=:hoy)
+                     ORDER BY "horaInicio"
+                    """, Db.p("aulas", Db.ids(user.aulas()), "dia", hoy.getDayOfWeek().getValue(), "hoy", hoy, "ahora", reloj.hora()))) {
                 items.add(Map.of("tipo", "CLASE",
-                        "texto", "Hoy te toca " + h.get("aula") + ": " + h.get("curso") + ", a las " + h.get("horaInicio")));
+                        "texto", "Hoy hay clases en " + h.get("aula") + ", desde las " + h.get("horaInicio")));
             }
         }
 

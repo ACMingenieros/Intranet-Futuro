@@ -58,9 +58,17 @@ public class AsistenciaService {
                   JOIN aula a ON a.id = coalesce(m.aula_id, t.aula_id)
                   LEFT JOIN justificacion j ON j.alumno_id = s.id AND j.fecha = :fecha AND j.estado <> 'RECHAZADA'
                  WHERE (m.id IS NOT NULL OR (s.activo_desde <= :fecha AND (s.retirado_en IS NULL OR :fecha < s.retirado_en)))
+                   AND (m.id IS NOT NULL OR hay_clase(a.id, :fecha))
                    AND (:todas OR a.id IN (:aulas))
                  ORDER BY a.nombre, s.apellidos, s.nombres
                 """, p);
+    }
+
+    /** Indica si alguna de las aulas visibles tiene clases en una fecha. */
+    public boolean hayClase(LocalDate fecha, UUID aulaId) {
+        var p = alcance(aulaId);
+        p.put("fecha", fecha == null ? reloj.hoy() : fecha);
+        return db.count("SELECT count(*) FROM aula a WHERE (:todas OR a.id IN (:aulas)) AND hay_clase(a.id,:fecha)", p) > 0;
     }
 
     /** Totales por alumno en un rango. */
@@ -137,6 +145,9 @@ public class AsistenciaService {
         UUID aula = (UUID) alumno.get("aula");
         if (aula == null) throw ApiException.bad("El alumno todavía no estaba registrado en esa fecha");
         if (!user.veAula(aula)) throw ApiException.forbidden("Ese alumno no es de tus aulas");
+        p.put("aula", aula);
+        if (estado != null && !Boolean.TRUE.equals(db.one("SELECT hay_clase(:aula,:fecha) AS clase", p).orElseThrow().get("clase")))
+            throw ApiException.conflict("No hay clases programadas en esa aula para esa fecha; no se puede registrar asistencia.");
         Map<String, Object> before = db.one(
                 "SELECT estado, hora, origen FROM marca WHERE alumno_id = :alumno AND fecha = :fecha FOR UPDATE", p).orElse(null);
         Map<String, Object> after = null;
@@ -178,10 +189,19 @@ public class AsistenciaService {
     public void justificar(Justificar d) {
         if (d.alumnoId() == null || d.fecha() == null) throw ApiException.bad("Faltan el alumno o la fecha");
         String motivo = AulaService.texto(d.motivo(), 300, "Escribe el motivo");
-        Map<String, Object> alumno = db.require("SELECT nombres, apellidos, aula_id AS aula FROM alumno WHERE id = :id",
-                Db.p("id", d.alumnoId()), "Alumno no encontrado");
-        if (!Actual.usuario().veAula((UUID) alumno.get("aula"))) throw ApiException.forbidden("Ese alumno no es de tus aulas");
-        var p = Db.p("alumno", d.alumnoId(), "fecha", d.fecha());
+        Map<String, Object> p = Db.p("alumno", d.alumnoId(), "fecha", d.fecha());
+        Map<String, Object> alumno = db.require("SELECT nombres, apellidos FROM alumno WHERE id = :alumno",
+                p, "Alumno no encontrado");
+        UUID aula = (UUID) db.one("""
+                SELECT aula_id FROM v_tramo_aula
+                 WHERE alumno_id = :alumno AND desde <= :fecha AND (hasta IS NULL OR :fecha < hasta)
+                 ORDER BY desde DESC LIMIT 1
+                """, p).map(row -> row.get("aula_id")).orElse(null);
+        if (aula == null) throw ApiException.bad("El alumno no estaba asignado a un aula para esa fecha.");
+        if (!Actual.usuario().veAula(aula)) throw ApiException.forbidden("Ese alumno no es de tus aulas");
+        if (!Boolean.TRUE.equals(db.one("SELECT hay_clase(:aula,:fecha) AS clase", Db.p("aula", aula, "fecha", d.fecha()))
+                .orElseThrow().get("clase")))
+            throw ApiException.conflict("No hay clases programadas en el aula del alumno para esa fecha; no se puede registrar la justificación.");
         if (db.count("SELECT count(*) FROM justificacion WHERE alumno_id = :alumno AND fecha = :fecha AND estado <> 'RECHAZADA'", p) > 0)
             throw ApiException.conflict("Ya hay una justificación para ese alumno y fecha");
         UUID id = UUID.randomUUID();

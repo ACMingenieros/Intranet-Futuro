@@ -10,9 +10,13 @@ import { Charge, Results, SummaryRow } from '../core/models';
   imports: [FormsModule],
   template: `
     <div class="page-title"><div><h1>Reportes</h1></div></div>
-    <div class="filter-bar">
-      <label class="field">Desde<input type="date" name="desde" [(ngModel)]="from" (change)="load()" /></label>
-      <label class="field">Hasta<input type="date" name="hasta" [(ngModel)]="to" (change)="load()" /></label>
+    <div class="filter-bar attendance-filters report-filters">
+      <label class="field grow">Desde<input type="date" name="desde" [(ngModel)]="from" (change)="load()" /></label>
+      <button type="button" class="btn attendance-filter-toggle" aria-controls="report-filter-options" [attr.aria-expanded]="filtersOpen()" (click)="filtersOpen.set(!filtersOpen())"><span>Filtros</span><svg class="attendance-filter-chevron" [class.open]="filtersOpen()" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div id="report-filter-options" class="attendance-filter-options" [class.open]="filtersOpen()">
+        <label class="field">Hasta<input type="date" name="hasta" [min]="from" [(ngModel)]="to" (change)="load()" /></label>
+        <button type="button" class="btn attendance-reset" aria-label="Restablecer fechas" title="Restablecer fechas" (click)="resetRange()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4v6h6M3.5 10a8.5 8.5 0 1 1 1 8"/></svg></button>
+      </div>
     </div>
     @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
     @if (auth.can('ASISTENCIA_VER')) {
@@ -46,6 +50,7 @@ export class ReportsPage {
   readonly charges = signal<Charge[]>([]);
   readonly results = signal<Results | null>(null);
   readonly error = signal('');
+  readonly filtersOpen = signal(false);
   from = today().slice(0, 8) + '01';
   to = today();
 
@@ -66,6 +71,7 @@ export class ReportsPage {
   }));
 
   constructor() { void this.load(); }
+  resetRange(): void { this.from = today().slice(0, 8) + '01'; this.to = today(); this.filtersOpen.set(false); void this.load(); }
   async load(): Promise<void> {
     this.error.set('');
     const range = { desde: this.from, hasta: this.to };

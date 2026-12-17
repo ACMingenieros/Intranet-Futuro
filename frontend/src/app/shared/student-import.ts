@@ -17,19 +17,17 @@ const SHOWN = 300;
   template: `
     <app-modal title="Importar estudiantes" [wide]="true" (closed)="closed.emit()">
       @if (!review()) {
-        <ol class="steps">
-          <li><button type="button" class="btn" (click)="template()">Descargar plantilla de Excel</button></li>
-          <li>Llénala. La hoja «Aulas» tiene los nombres exactos. Si «Tipo de documento» va vacío, se toma como DNI. En alumnos que ya existen, una celda vacía conserva el dato anterior.</li>
-          <li><label class="field">Sube el archivo (.xlsx o .csv)<input type="file" accept=".xlsx,.csv,.txt" (change)="file($event)" [disabled]="busy()" /></label></li>
-        </ol>
-        <label class="field">…o pega las celdas desde Excel, incluida la fila de títulos<textarea rows="5" name="pasted" [(ngModel)]="pasted" spellcheck="false"></textarea></label>
-        <div class="form-actions"><button type="button" class="btn btn-primary" [disabled]="busy() || !pasted.trim()" (click)="usePasted()">Revisar lo pegado</button></div>
+        <div class="exam-import-intro"><div><p>Agrega o actualiza varios estudiantes en una sola importación.</p><small>Revisa primero el formato y los datos antes de confirmarlos.</small></div><span class="exam-question-count">Excel o CSV</span></div>
+        <div class="exam-import-grid">
+          <section class="exam-import-card"><div class="exam-import-card-heading"><span class="exam-step">1</span><div><h3>Descarga la plantilla</h3><p>Incluye las columnas y aulas con sus nombres válidos.</p></div></div><button type="button" class="btn" (click)="template()">Descargar plantilla</button></section>
+          <section class="exam-import-card"><div class="exam-import-card-heading"><span class="exam-step">2</span><div><h3>Completa y sube el archivo</h3><p>Las celdas vacías de estudiantes existentes conservan sus datos.</p></div></div><label class="btn exam-import-file">{{ busy() ? 'Leyendo archivo…' : 'Seleccionar archivo' }}<input type="file" accept=".xlsx,.csv,.txt" (change)="file($event)" [disabled]="busy()" /></label>@if (fileName()) { <small class="exam-file-name" [title]="fileName()">{{ fileName() }}</small> }</section>
+        </div>
+        <div class="exam-import-divider"><span>O pega las celdas copiadas desde Excel</span></div>
+        <label class="field exam-paste-field">Datos de estudiantes<textarea rows="4" name="pasted" [(ngModel)]="pasted" spellcheck="false" placeholder="Tipo de documento&#9;Número&#9;Nombres&#9;Apellidos"></textarea><small>Pega también la fila de títulos para identificar cada columna correctamente.</small></label>
+        <div class="form-actions exam-import-actions"><button type="button" class="btn btn-primary" [disabled]="busy() || !pasted.trim()" (click)="usePasted()">{{ busy() ? 'Revisando…' : 'Revisar datos pegados' }}</button></div>
       } @else {
-        <p class="summary-line">
-          <span class="tag green">{{ count('NUEVO') }} nuevos</span><span class="tag amber">{{ count('ACTUALIZA') }} se actualizan</span>
-          <span class="tag">{{ count('SIN_CAMBIOS') }} sin cambios</span><span class="tag" [class.red]="review()!.errores">{{ review()!.errores }} con error</span>
-        </p>
-        <label class="check"><input type="checkbox" [checked]="onlyErrors()" (change)="onlyErrors.set($any($event.target).checked)" /> Mostrar solo filas con error</label>
+        <div class="exam-import-summary"><div><strong>{{ review()!.filas.length }}</strong><span>filas revisadas</span></div><div class="good"><strong>{{ count('NUEVO') }}</strong><span>nuevos</span></div><div class="warning"><strong>{{ count('ACTUALIZA') }}</strong><span>se actualizan</span></div><div [class.bad]="review()!.errores"><strong>{{ review()!.errores }}</strong><span>con error</span></div></div>
+        <label class="check student-import-error-filter"><input type="checkbox" [checked]="onlyErrors()" (change)="onlyErrors.set($any($event.target).checked)" /> Mostrar solo filas con error</label>
         <div class="table-wrap import-table"><table>
           <thead><tr><th>Fila</th><th>Resultado</th>@for (t of review()!.titulos; track $index) { <th>{{ t }}</th> }<th></th></tr></thead>
           <tbody>
@@ -50,7 +48,7 @@ const SHOWN = 300;
         <div class="form-actions">
           <button type="button" class="btn" (click)="reset()">Elegir otro archivo</button>
           @if (dirty()) { <button type="button" class="btn btn-primary" [disabled]="busy()" (click)="check()">Volver a revisar</button> }
-          @else { <button type="button" class="btn btn-primary" [disabled]="busy() || review()!.errores > 0 || !(count('NUEVO') + count('ACTUALIZA'))" (click)="confirm()">Importar</button> }
+          @else { <button type="button" class="btn btn-primary" [disabled]="busy() || review()!.errores > 0 || !(count('NUEVO') + count('ACTUALIZA'))" (click)="confirm()">Importar {{ count('NUEVO') + count('ACTUALIZA') }} estudiante(s)</button> }
         </div>
       }
     </app-modal>
@@ -66,6 +64,7 @@ export class StudentImport {
   readonly error = signal('');
   readonly dirty = signal(false);
   readonly onlyErrors = signal(false);
+  readonly fileName = signal('');
   readonly actions = ACTIONS;
   table: string[][] = [];
   pasted = '';
@@ -84,6 +83,7 @@ export class StudentImport {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     if (!file) return;
+    this.fileName.set(file.name);
     this.busy.set(true);
     this.error.set('');
     try {
@@ -104,7 +104,7 @@ export class StudentImport {
     this.dirty.set(true);
   }
   drop(row: number): void { this.table.splice(row, 1); void this.check(); }
-  reset(): void { this.review.set(null); this.table = []; this.error.set(''); this.dirty.set(false); }
+  reset(): void { this.review.set(null); this.table = []; this.error.set(''); this.dirty.set(false); this.fileName.set(''); this.onlyErrors.set(false); }
 
   async check(): Promise<void> {
     this.busy.set(true);

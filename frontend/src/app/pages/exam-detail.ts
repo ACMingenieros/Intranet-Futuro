@@ -23,7 +23,7 @@ export function toCells(answers: string | null, length: number): string[] {
   selector: 'app-exam-detail',
   imports: [FormsModule, RouterLink, ExamImport, Status],
   template: `
-    <p><a routerLink="/mataderos">‹ Volver a mataderos</a></p>
+    <a class="btn exam-back" routerLink="/mataderos"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6M9 12h12"/></svg>Volver a mataderos</a>
     @if (exam(); as m) {
       <div class="page-title"><div><h1>{{ m.titulo }}</h1><p><app-status [value]="m.estado" /> {{ date(m.fecha) }} · {{ m.preguntas.length }} pregunta(s) · {{ courses() }} · puntaje {{ maximum() }}</p></div>
         <div class="title-actions">

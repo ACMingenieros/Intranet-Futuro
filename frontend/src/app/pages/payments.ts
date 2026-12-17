@@ -1,6 +1,6 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { Api, errorText } from '../core/api';
 import { Auth } from '../core/auth';
 import { fecha, fechaHora, matches, money, PAYMENT_METHODS, today } from '../core/format';
@@ -11,7 +11,7 @@ import { Status } from '../shared/status';
 import { StudentPicker } from '../shared/student-picker';
 
 type View = 'deudores' | 'cuotas' | 'ajustes';
-const PAGE = 100;
+const PAGE = 10;
 
 @Component({
   selector: 'app-payments',
@@ -20,34 +20,43 @@ const PAGE = 100;
     <div class="page-title"><div><h1>Pagos</h1><p>Mensualidades, cobros y deudas.</p></div>
       <div class="title-actions"><button type="button" class="btn" (click)="export()">Exportar</button>@if (manage()) { <button type="button" class="btn btn-primary" (click)="openNew()">Nuevo cargo</button> }</div>
     </div>
-    <div class="tabs" role="tablist">
-      <button type="button" role="tab" [attr.aria-selected]="view() === 'deudores'" (click)="view.set('deudores')">Deudores</button>
-      <button type="button" role="tab" [attr.aria-selected]="view() === 'cuotas'" (click)="view.set('cuotas')">Cuotas y cobros</button>
-      <button type="button" role="tab" [attr.aria-selected]="view() === 'ajustes'" (click)="view.set('ajustes')">Configuración</button>
+    <div class="tabs" role="tablist" aria-label="Secciones de pagos">
+      <button type="button" role="tab" [attr.aria-selected]="view() === 'deudores'" (click)="setView('deudores')">Deudores</button>
+      <button type="button" role="tab" [attr.aria-selected]="view() === 'cuotas'" (click)="setView('cuotas')">Cuotas y cobros</button>
+      <button type="button" role="tab" [attr.aria-selected]="view() === 'ajustes'" (click)="setView('ajustes')">Configuración</button>
     </div>
-    @if (settings() && !settings()!.mensualidad) { <p class="info-strip">Mensualidad sin configurar: no se generan cuotas (salvo alumnos con monto propio). <button type="button" class="btn btn-link" (click)="view.set('ajustes')">Configurarla</button></p> }
+    @if (settings() && !settings()!.mensualidad && view() !== 'ajustes') { <p class="info-strip">Mensualidad sin configurar: no se generan cuotas (salvo alumnos con monto propio). <button type="button" class="btn btn-link" (click)="setView('ajustes')">Configurarla</button></p> }
     @if (view() !== 'ajustes') {
-      <div class="filter-bar">
-        <label class="field">Buscar<input type="search" name="q" [ngModel]="query()" (ngModelChange)="query.set($event); limit.set(page)" placeholder="Nombre o DNI" /></label>
-        <label class="field">Aula<select name="aula" [ngModel]="room()" (ngModelChange)="room.set($event)"><option value="">Todas</option>@for (r of rooms(); track r) { <option [value]="r">{{ r }}</option> }</select></label>
-        @if (view() === 'cuotas') {
-          <label class="field">Estado<select name="estado" [ngModel]="state()" (ngModelChange)="state.set($event)"><option value="">Todos</option><option value="deuda">Con saldo</option><option value="VENCIDO">Vencido</option><option value="PARCIAL">Parcial</option><option value="PENDIENTE">Pendiente</option><option value="PAGADO">Pagado</option><option value="ANULADO">Anulado</option></select></label>
-          <label class="field">Mes de vencimiento<input type="month" name="mes" [ngModel]="month()" (ngModelChange)="month.set($event)" /></label>
+      <div class="filter-bar attendance-filters payment-filters">
+        <label class="field grow">Buscar<input type="search" name="q" [ngModel]="query()" (ngModelChange)="query.set($event); resetPages()" placeholder="Nombre o DNI" /></label>
+        <button type="button" class="btn attendance-filter-toggle" aria-controls="payment-filter-options" [attr.aria-expanded]="filtersOpen()" (click)="filtersOpen.set(!filtersOpen())"><span>Filtros</span><svg class="attendance-filter-chevron" [class.open]="filtersOpen()" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+        <div id="payment-filter-options" class="attendance-filter-options" [class.open]="filtersOpen()">
+        <label class="field">Aula<select name="aula" [ngModel]="room()" (ngModelChange)="room.set($event); resetPages()"><option value="">Todas</option>@for (r of rooms(); track r) { <option [value]="r">{{ r }}</option> }</select></label>
+        @if (view() === 'deudores') {
+          <label class="field">Tipo de deuda<select name="tipoDeuda" [ngModel]="debtorType()" (ngModelChange)="debtorType.set($event); debtorPage.set(0)"><option value="vencida">Deuda vencida</option><option value="proxima">Próximos vencimientos</option></select></label>
         }
-        @if (student()) { <button type="button" class="chip" (click)="student.set('')">{{ studentName() }} <b aria-hidden="true">×</b></button> }
+        @if (view() === 'cuotas') {
+          <label class="field">Estado<select name="estado" [ngModel]="state()" (ngModelChange)="state.set($event); resetPages()"><option value="">Todos</option><option value="deuda">Con saldo</option><option value="VENCIDO">Vencido</option><option value="PARCIAL">Parcial</option><option value="PENDIENTE">Pendiente</option><option value="PAGADO">Pagado</option><option value="ANULADO">Anulado</option></select></label>
+          <label class="field">Mes de vencimiento<input type="month" name="mes" [ngModel]="month()" (ngModelChange)="month.set($event); resetPages()" /></label>
+        }
+        <button type="button" class="btn attendance-reset" aria-label="Restablecer filtros" title="Restablecer filtros" (click)="resetFilters()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4v6h6M3.5 10a8.5 8.5 0 1 1 1 8"/></svg></button>
+        </div>
+        @if (student()) { <button type="button" class="chip" (click)="student.set(''); resetPages()">{{ studentName() }} <b aria-hidden="true">×</b></button> }
       </div>
     }
+    <div class="payments-content">
     @switch (view()) {
       @case ('deudores') {
-        @for (block of debtorBlocks(); track block.title) {
-          <section class="surface"><div class="section-heading"><div><h2>{{ block.title }} ({{ block.rows.length }})</h2><p>Total {{ cash(block.total) }}</p></div></div>
+        @if (currentDebtorBlock(); as block) {
+          <section class="surface debtor-panel"><div class="section-heading"><div><h2>{{ block.title }} <span class="debtor-count">{{ block.rows.length }}</span></h2><p>Total {{ cash(block.total) }}</p></div></div>
             <div class="table-wrap"><table>
-              <thead><tr><th>Alumno</th><th>Aula</th><th>Teléfono</th><th>Cuotas</th><th>{{ block.dateTitle }}</th><th>Saldo</th><th></th></tr></thead>
+              <thead><tr><th>Alumno</th><th>Aula</th><th>{{ block.dateTitle }}</th><th>Saldo</th><th></th></tr></thead>
               <tbody>
-                @for (d of block.rows; track d.alumnoId) { <tr><td><a [routerLink]="['/alumnos', d.alumnoId]">{{ d.apellidos }}, {{ d.nombres }}</a><small class="block">{{ d.dni }}</small></td><td>{{ d.aula }}</td><td>{{ d.telefono ?? '—' }}</td><td>{{ d.cuotas }}</td><td>{{ date(d.vence) }}</td><td [class.down]="block.overdue">{{ cash(d.saldo) }}</td><td class="row-actions"><button type="button" class="btn" (click)="showStudent(d.alumnoId)">{{ manage() ? 'Cobrar' : 'Ver cuotas' }}</button></td></tr> }
-                @empty { <tr><td colspan="7" class="empty">{{ block.empty }}</td></tr> }
+                @for (d of debtorRows(); track d.alumnoId) { <tr class="clickable-row" role="link" tabindex="0" [attr.aria-label]="'Ver pagos de ' + d.apellidos + ', ' + d.nombres + ', DNI ' + d.dni" (click)="openStudent($event, d.alumnoId)" (keydown.enter)="openStudent($event, d.alumnoId)"><td><a [routerLink]="['/alumnos', d.alumnoId]" (click)="$event.stopPropagation()">{{ d.apellidos }}, {{ d.nombres }}</a><small class="block">{{ d.dni }}</small></td><td>{{ d.aula }}</td><td>{{ date(d.vence) }}</td><td class="nowrap" [class.down]="block.overdue">{{ cash(d.saldo) }}</td><td class="row-actions"><button type="button" class="btn" (click)="$event.stopPropagation(); showStudent(d.alumnoId)">{{ manage() ? 'Cobrar' : 'Ver cuotas' }}</button></td></tr> }
+                @empty { <tr><td colspan="5" class="empty">{{ block.empty }}</td></tr> }
               </tbody>
             </table></div>
+            @if (block.rows.length > page) { <div class="pager"><button type="button" class="btn" [disabled]="debtorPage() === 0" (click)="debtorPage.update(p => p - 1)">Anterior</button><span>Página {{ debtorPage() + 1 }} de {{ pages(block.rows.length) }} · {{ rangeStart(debtorPage(), block.rows.length) }}–{{ rangeEnd(debtorPage(), block.rows.length) }} de {{ block.rows.length }}</span><button type="button" class="btn" [disabled]="debtorPage() + 1 >= pages(block.rows.length)" (click)="debtorPage.update(p => p + 1)">Siguiente</button></div> }
           </section>
         }
       }
@@ -56,32 +65,36 @@ const PAGE = 100;
         <section class="surface"><div class="table-wrap"><table class="compact">
           <thead><tr><th>Alumno</th><th>Concepto</th><th>Vence</th><th>Monto</th><th>Pagado</th><th>Saldo</th><th>Estado</th><th></th></tr></thead>
           <tbody>
-            @for (c of filtered().slice(0, limit()); track c.id) {
-              <tr [class.muted]="c.estado === 'ANULADO'"><td><a [routerLink]="['/alumnos', c.alumnoId]">{{ c.apellidos }}, {{ c.nombres }}</a><small class="block">{{ c.aula }}</small></td><td>{{ c.concepto }}@if (c.motivoAnulacion) { <small class="block">{{ c.motivoAnulacion }}</small> }</td><td>{{ date(c.vence) }}</td><td>{{ cash(c.monto) }}</td><td>{{ cash(c.pagado) }}</td><td>{{ cash(c.estado === 'ANULADO' ? 0 : c.saldo) }}</td><td><app-status [value]="c.estado" /></td>
+            @for (c of chargeRows(); track c.id) {
+              <tr class="clickable-row" [class.muted]="c.estado === 'ANULADO'" role="link" tabindex="0" [attr.aria-label]="'Ver perfil de ' + c.apellidos + ', ' + c.nombres" (click)="openStudent($event, c.alumnoId)" (keydown.enter)="openStudent($event, c.alumnoId)"><td><a [routerLink]="['/alumnos', c.alumnoId]" (click)="$event.stopPropagation()">{{ c.apellidos }}, {{ c.nombres }}</a><small class="block">{{ c.aula }}</small></td><td>{{ c.concepto }}@if (c.motivoAnulacion) { <small class="block">{{ c.motivoAnulacion }}</small> }</td><td>{{ date(c.vence) }}</td><td>{{ cash(c.monto) }}</td><td>{{ cash(c.pagado) }}</td><td>{{ cash(c.estado === 'ANULADO' ? 0 : c.saldo) }}</td><td><app-status [value]="c.estado" /></td>
                 <td class="row-actions">
-                  @if (manage() && c.estado !== 'ANULADO' && c.saldo > 0) { <button type="button" class="btn btn-primary" (click)="openPay(c)">Cobrar</button> }
-                  @if (c.pagado > 0 || manage()) { <button type="button" class="btn" (click)="openHistory(c)">Pagos</button> }
-                  @if (c.estado !== 'ANULADO') { @if (manage()) { <button type="button" class="btn" (click)="openEdit(c)">Editar</button> } @if (canVoid()) { <button type="button" class="btn" (click)="void_(c, true)">Anular</button> } } @else if (canVoid()) { <button type="button" class="btn" (click)="void_(c, false)">Restaurar</button> }
+                  @if (manage() && c.estado !== 'ANULADO' && c.saldo > 0) { <button type="button" class="btn btn-primary" (click)="$event.stopPropagation(); openPay(c)">Cobrar</button> }
+                  @if (c.pagado > 0 || manage()) { <button type="button" class="btn" (click)="$event.stopPropagation(); openHistory(c)">Pagos</button> }
+                  @if (c.estado !== 'ANULADO') { @if (manage()) { <button type="button" class="btn" (click)="$event.stopPropagation(); openEdit(c)">Editar</button> } @if (canVoid()) { <button type="button" class="btn" (click)="$event.stopPropagation(); void_(c, true)">Anular</button> } } @else if (canVoid()) { <button type="button" class="btn" (click)="$event.stopPropagation(); void_(c, false)">Restaurar</button> }
                 </td></tr>
             } @empty { <tr><td colspan="8" class="empty">{{ loading() ? 'Cargando…' : 'No hay cuotas con esos filtros.' }}</td></tr> }
           </tbody>
         </table></div>
-        @if (filtered().length > limit()) { <button type="button" class="btn btn-block" (click)="limit.set(limit() + page)">Mostrar más</button> }
+        @if (filtered().length > page) { <div class="pager payments-pager"><button type="button" class="btn" [disabled]="chargePage() === 0" (click)="chargePage.update(p => p - 1)">Anterior</button><span>Página {{ chargePage() + 1 }} de {{ pages(filtered().length) }} · {{ rangeStart(chargePage(), filtered().length) }}–{{ rangeEnd(chargePage(), filtered().length) }} de {{ filtered().length }}</span><button type="button" class="btn" [disabled]="chargePage() + 1 >= pages(filtered().length)" (click)="chargePage.update(p => p + 1)">Siguiente</button></div> }
         </section>
       }
       @case ('ajustes') {
-        <section class="surface padded narrow-card">
+        <section class="surface padded payment-settings">
           <form class="form" (ngSubmit)="saveSettings()">
-            <label class="field">Mensualidad general (S/)<input type="number" name="mensualidad" [(ngModel)]="form.mensualidad" min="0" step="0.01" [disabled]="!canConfigure()" /></label>
-            <label class="field">Día de pago de cada mes<input type="number" name="diaPago" [(ngModel)]="form.diaPago" min="1" max="31" [disabled]="!canConfigure()" /></label>
-            <label class="field">Avisar con estos días de anticipación<input type="number" name="diasAviso" [(ngModel)]="form.diasAviso" min="0" max="60" [disabled]="!canConfigure()" /></label>
-            <p class="hint">Cada alumno puede tener monto y día propios (en su ficha). Las cuotas se generan desde la fecha en que empieza a cobrarse hasta hoy más los días de aviso. Cambiar estos valores no modifica las cuotas ya creadas. En meses cortos, el día 31 pasa al último día.</p>
+            <div class="payment-settings-heading"><div><h2>Reglas de mensualidad</h2><p>Valores por defecto para alumnos que no tienen una configuración propia.</p></div></div>
+            <div class="payment-setting-grid">
+              <label class="field">Mensualidad general (S/)<input type="number" name="mensualidad" [(ngModel)]="form.mensualidad" min="0" step="0.01" [disabled]="!canConfigure()" /><small>Monto mensual base por alumno.</small></label>
+              <label class="field">Día de pago<input type="number" name="diaPago" [(ngModel)]="form.diaPago" min="1" max="31" [disabled]="!canConfigure()" /><small>Día del mes en que vence la cuota.</small></label>
+              <label class="field">Aviso de vencimiento<input type="number" name="diasAviso" [(ngModel)]="form.diasAviso" min="0" max="60" [disabled]="!canConfigure()" /><small>Días previos para mostrar próximos vencimientos.</small></label>
+            </div>
+            <aside class="payment-settings-note"><b>Ten en cuenta</b><p>Cada alumno puede tener monto y día propios en su ficha. Cambiar estas reglas no modifica cuotas ya creadas. En meses cortos, el día 31 se ajusta al último día del mes.</p></aside>
             @if (formError()) { <p class="form-error" role="alert">{{ formError() }}</p> }
             @if (canConfigure()) { <div class="form-actions"><button type="submit" class="btn btn-primary">Guardar</button></div> }
           </form>
         </section>
       }
     }
+    </div>
     @if (paying(); as c) {
       <app-modal title="Registrar pago" (closed)="paying.set(null)">
         <form class="form" (ngSubmit)="pay(c)">
@@ -99,13 +112,14 @@ const PAGE = 100;
         <div class="table-wrap"><table>
           <thead><tr><th>Fecha</th><th>Monto</th><th>Medio</th><th>Registrado por</th><th>Estado</th><th></th></tr></thead>
           <tbody>
-            @for (p of receipts(); track p.id) {
+            @for (p of receiptRows(); track p.id) {
               <tr [class.muted]="p.anuladoEn"><td>{{ date(p.fecha) }}</td><td>{{ cash(p.monto) }}</td><td>{{ p.medio }}<small class="block">{{ p.referencia }}</small></td><td>{{ p.registradoPor }}<small class="block">{{ dateTime(p.creadoEn) }}</small></td>
                 <td>@if (p.anuladoEn) { Anulado por {{ p.anuladoPor }}<small class="block">{{ p.motivoAnulacion }}</small> } @else { Válido }</td>
                 <td class="row-actions">@if (canVoid() && !p.anuladoEn) { <button type="button" class="btn" (click)="voidReceipt(p, c)">Anular</button> }</td></tr>
             } @empty { <tr><td colspan="6" class="empty">Sin pagos registrados.</td></tr> }
           </tbody>
         </table></div>
+        @if (receipts().length > page) { <div class="pager payments-pager"><button type="button" class="btn" [disabled]="receiptPage() === 0" (click)="receiptPage.update(p => p - 1)">Anterior</button><span>Página {{ receiptPage() + 1 }} de {{ pages(receipts().length) }} · {{ rangeStart(receiptPage(), receipts().length) }}–{{ rangeEnd(receiptPage(), receipts().length) }} de {{ receipts().length }}</span><button type="button" class="btn" [disabled]="receiptPage() + 1 >= pages(receipts().length)" (click)="receiptPage.update(p => p + 1)">Siguiente</button></div> }
       </app-modal>
     }
     @if (editing(); as c) {
@@ -136,6 +150,7 @@ const PAGE = 100;
 export class PaymentsPage {
   readonly auth = inject(Auth);
   private readonly api = inject(Api);
+  private readonly router = inject(Router);
   private readonly ui = inject(Ui);
   /** Parámetros del enlace desde la campana o la ficha. */
   readonly alumno = input<string>();
@@ -154,8 +169,12 @@ export class PaymentsPage {
   readonly room = signal('');
   readonly state = signal('');
   readonly month = signal('');
+  readonly debtorType = signal<'vencida' | 'proxima'>('vencida');
+  readonly filtersOpen = signal(false);
   readonly student = signal('');
-  readonly limit = signal(PAGE);
+  readonly debtorPage = signal(0);
+  readonly chargePage = signal(0);
+  readonly receiptPage = signal(0);
   readonly loading = signal(true);
   readonly busy = signal(false);
   readonly formError = signal('');
@@ -194,6 +213,13 @@ export class PaymentsPage {
       block(`Vencen en los próximos ${n?.diasAviso ?? 0} días`, n?.porVencer ?? [], false, 'Vence', 'Sin vencimientos próximos.'),
     ];
   });
+  readonly currentDebtorBlock = computed(() => this.debtorBlocks()[this.debtorType() === 'vencida' ? 0 : 1]);
+  readonly debtorRows = computed(() => {
+    const rows = this.currentDebtorBlock().rows;
+    return rows.slice(this.debtorPage() * this.page, (this.debtorPage() + 1) * this.page);
+  });
+  readonly chargeRows = computed(() => this.filtered().slice(this.chargePage() * this.page, (this.chargePage() + 1) * this.page));
+  readonly receiptRows = computed(() => this.receipts().slice(this.receiptPage() * this.page, (this.receiptPage() + 1) * this.page));
 
   constructor() {
     effect(() => {
@@ -201,6 +227,16 @@ export class PaymentsPage {
       untracked(() => { this.student.set(student); if (view === 'cuotas' || view === 'deudores' || view === 'ajustes') this.view.set(view); });
     });
     void this.load();
+  }
+  setView(view: View): void { this.view.set(view); this.filtersOpen.set(false); this.resetPages(); }
+  resetPages(): void { this.debtorPage.set(0); this.chargePage.set(0); this.receiptPage.set(0); }
+  resetFilters(): void { this.query.set(''); this.room.set(''); this.state.set(''); this.month.set(''); this.student.set(''); this.debtorType.set('vencida'); this.resetPages(); }
+  pages(total: number): number { return Math.max(1, Math.ceil(total / this.page)); }
+  rangeStart(current: number, total: number): number { return total ? current * this.page + 1 : 0; }
+  rangeEnd(current: number, total: number): number { return Math.min((current + 1) * this.page, total); }
+  openStudent(event: Event, id: string): void {
+    if ((event.target as HTMLElement).closest('button, a, input, select')) return;
+    void this.router.navigate(['/alumnos', id]);
   }
   sum(key: 'saldo' | 'pagado'): number {
     return this.filtered().filter(c => c.estado !== 'ANULADO').reduce((s, c) => s + c[key], 0);
@@ -221,13 +257,14 @@ export class PaymentsPage {
     this.ui.paymentsChanged.update(n => n + 1);
     await this.load();
   }
-  showStudent(id: string): void { this.student.set(id); this.query.set(''); this.state.set('deuda'); this.month.set(''); this.view.set('cuotas'); }
+  showStudent(id: string): void { this.student.set(id); this.query.set(''); this.state.set('deuda'); this.month.set(''); this.setView('cuotas'); }
   export(): void { void this.ui.run(() => this.api.download('/exportar/pagos'), 'Archivo descargado'); }
   openPay(c: Charge): void { this.payment = { monto: c.saldo, fecha: today(), medio: 'Efectivo', referencia: '' }; this.formError.set(''); this.paying.set(c); }
   openEdit(c: Charge): void { this.charge = { concepto: c.concepto, monto: c.monto, vence: c.vence, motivo: '' }; this.formError.set(''); this.editing.set(c); }
   openNew(): void { this.charge = { concepto: '', monto: null, vence: today(), motivo: '' }; this.selected = this.student() ? [this.student()] : []; this.formError.set(''); this.creating.set(true); }
   async openHistory(c: Charge): Promise<void> {
     this.receipts.set([]);
+    this.receiptPage.set(0);
     this.history.set(c);
     await this.ui.run(async () => this.receipts.set(await this.api.get<Receipt[]>(`/pagos/cargos/${c.id}/pagos`)));
   }

@@ -4,7 +4,7 @@ import { AfterViewInit, Component, ElementRef, input, output, viewChild } from '
 @Component({
   selector: 'app-modal',
   template: `
-    <dialog #dialog class="modal" [class.wide]="wide()" [attr.aria-label]="title()" (cancel)="$event.preventDefault(); closed.emit()">
+    <dialog #dialog class="modal" [class.wide]="wide()" [class.alert-modal]="alert()" [attr.aria-label]="title()" (cancel)="$event.preventDefault(); closed.emit()">
       <header class="modal-head"><h2>{{ title() }}</h2><button type="button" class="modal-close" aria-label="Cerrar" (click)="closed.emit()">×</button></header>
       <div class="modal-body"><ng-content /></div>
     </dialog>
@@ -13,6 +13,7 @@ import { AfterViewInit, Component, ElementRef, input, output, viewChild } from '
 export class Modal implements AfterViewInit {
   readonly title = input.required<string>();
   readonly wide = input(false);
+  readonly alert = input(false);
   readonly closed = output<void>();
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 

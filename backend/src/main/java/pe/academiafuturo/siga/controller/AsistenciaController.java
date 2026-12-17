@@ -77,6 +77,13 @@ public class AsistenciaController {
         return asistencia.dia(fecha, aulaId);
     }
 
+    @GetMapping("/asistencia/estado")
+    @PreAuthorize("hasAuthority('ASISTENCIA_VER')")
+    public Map<String, Object> estadoDia(@RequestParam(required = false) LocalDate fecha,
+                                         @RequestParam(required = false) UUID aulaId) {
+        return Map.of("hayClase", asistencia.hayClase(fecha, aulaId));
+    }
+
     @GetMapping("/asistencia/resumen")
     @PreAuthorize("hasAuthority('ASISTENCIA_VER')")
     public List<Map<String, Object>> resumen(@RequestParam(required = false) LocalDate desde,

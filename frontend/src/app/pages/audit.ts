@@ -18,16 +18,20 @@ function pretty(json: string | null): string {
     <div class="page-title"><div><h1>Registro de actividad</h1><p>Quién hizo qué y cuándo. Desde el sistema no se puede editar ni borrar.</p></div>
       <div class="title-actions"><button type="button" class="btn" (click)="export()">Exportar todo el registro</button></div>
     </div>
-    <form class="filter-bar" (ngSubmit)="load(0)">
-      <label class="field">Desde<input type="date" name="desde" [(ngModel)]="filter.desde" (change)="load(0)" /></label>
-      <label class="field">Hasta<input type="date" name="hasta" [(ngModel)]="filter.hasta" (change)="load(0)" /></label>
-      <label class="field">Usuario<select name="usuario" [(ngModel)]="filter.usuario" (change)="load(0)"><option value="">Todos</option>@for (u of data()?.usuarios; track u) { <option [value]="u">{{ u }}</option> }</select></label>
-      <label class="field">Acción<select name="accion" [(ngModel)]="filter.accion" (change)="load(0)"><option value="">Todas</option>@for (a of data()?.acciones; track a) { <option [value]="a">{{ a }}</option> }</select></label>
-      <label class="field">Sobre<select name="entidad" [(ngModel)]="filter.entidad" (change)="load(0)"><option value="">Todo</option>@for (e of data()?.entidades; track e) { <option [value]="e">{{ e }}</option> }</select></label>
-      <label class="field">Texto<input type="search" name="texto" [(ngModel)]="filter.texto" placeholder="Alumno, matadero…" /></label>
-      <button type="submit" class="btn btn-primary">Buscar</button>
+    <form class="filter-bar attendance-filters audit-filters" (ngSubmit)="load(0)">
+      <label class="field grow">Buscar<input type="search" name="texto" [(ngModel)]="filter.texto" placeholder="Alumno, matadero…" /></label>
+      <button type="button" class="btn attendance-filter-toggle" aria-controls="audit-filter-options" [attr.aria-expanded]="filtersOpen()" (click)="filtersOpen.set(!filtersOpen())"><span>Filtros</span><svg class="attendance-filter-chevron" [class.open]="filtersOpen()" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div id="audit-filter-options" class="attendance-filter-options" [class.open]="filtersOpen()">
+        <label class="field">Desde<input type="date" name="desde" [(ngModel)]="filter.desde" (change)="load(0)" /></label>
+        <label class="field">Hasta<input type="date" name="hasta" [min]="filter.desde" [(ngModel)]="filter.hasta" (change)="load(0)" /></label>
+        <label class="field">Usuario<select name="usuario" [(ngModel)]="filter.usuario" (change)="load(0)"><option value="">Todos</option>@for (u of data()?.usuarios; track u) { <option [value]="u">{{ u }}</option> }</select></label>
+        <label class="field">Acción<select name="accion" [(ngModel)]="filter.accion" (change)="load(0)"><option value="">Todas</option>@for (a of data()?.acciones; track a) { <option [value]="a">{{ a }}</option> }</select></label>
+        <label class="field">Sobre<select name="entidad" [(ngModel)]="filter.entidad" (change)="load(0)"><option value="">Todo</option>@for (e of data()?.entidades; track e) { <option [value]="e">{{ e }}</option> }</select></label>
+        <button type="button" class="btn attendance-reset" aria-label="Restablecer filtros" title="Restablecer filtros" (click)="clear()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4v6h6M3.5 10a8.5 8.5 0 1 1 1 8"/></svg></button>
+        <button type="submit" class="btn btn-primary audit-submit">Buscar</button>
+      </div>
     </form>
-    <div class="quick-filters"><button type="button" class="chip" (click)="only('respuestas')">Cambios en notas de mataderos</button><button type="button" class="chip" (click)="only('asistencia')">Correcciones de asistencia</button><button type="button" class="chip" (click)="clear()">Quitar filtros</button></div>
+    <div class="quick-filters"><button type="button" class="chip" (click)="only('respuestas')">Cambios en notas de mataderos</button><button type="button" class="chip" (click)="only('asistencia')">Correcciones de asistencia</button></div>
     @if (error()) { <p class="form-error" role="alert">{{ error() }}</p> }
     @if (data(); as d) {
       <section class="surface"><div class="table-wrap"><table>
@@ -59,6 +63,7 @@ export class AuditPage {
   readonly data = signal<Page | null>(null);
   readonly detail = signal<AuditRow | null>(null);
   readonly error = signal('');
+  readonly filtersOpen = signal(false);
   filter = this.blank();
   private request = 0;
 
@@ -66,7 +71,7 @@ export class AuditPage {
   private blank() { return { desde: '', hasta: '', usuario: '', accion: '', entidad: '', texto: '' }; }
   pages(d: Page): number { return Math.max(1, Math.ceil(d.total / d.porPagina)); }
   only(entidad: string): void { this.filter = { ...this.blank(), entidad }; void this.load(0); }
-  clear(): void { this.filter = this.blank(); void this.load(0); }
+  clear(): void { this.filter = this.blank(); this.filtersOpen.set(false); void this.load(0); }
   async load(pagina: number): Promise<void> {
     const request = ++this.request;
     try {

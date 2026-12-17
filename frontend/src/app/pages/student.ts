@@ -23,7 +23,7 @@ type Tab = 'asistencia' | 'mataderos' | 'apoderados' | 'pagos';
   selector: 'app-student',
   imports: [RouterLink, Status, StudentForm],
   template: `
-    <p><a routerLink="/alumnos">‹ Volver a estudiantes</a></p>
+    <a class="btn exam-back" routerLink="/alumnos"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6M9 12h12"/></svg>Volver a estudiantes</a>
     @if (data(); as d) {
       <div class="page-title"><div><h1>{{ d.alumno.apellidos }}, {{ d.alumno.nombres }}</h1><p>{{ d.alumno.tipoDocumento === 'PASAPORTE' ? 'Pasaporte' : d.alumno.tipoDocumento }} {{ d.alumno.dni }} · {{ d.alumno.aula }}</p></div>
         <div class="title-actions">
@@ -38,10 +38,12 @@ type Tab = 'asistencia' | 'mataderos' | 'apoderados' | 'pagos';
         <div><dt>Teléfono</dt><dd>{{ d.alumno.telefono ?? '—' }}</dd></div>
         <div><dt>Fecha de alta</dt><dd>{{ date(d.alumno.fechaAlta) }}</dd></div>
         @if (d.acceso !== undefined) {
-          <div><dt>Portal del estudiante</dt><dd>
-            @if (d.acceso) { Usuario <span class="mono">{{ d.acceso.usuario }}</span> · {{ d.acceso.ultimoIngreso ? 'último ingreso ' + dateTime(d.acceso.ultimoIngreso) : 'aún no entra' }} · {{ d.acceso.claveEsDocumento ? 'su contraseña sigue siendo su documento' : 'ya cambió su contraseña' }} }
-            @else { Sin acceso }
-            @if (auth.can('ALUMNOS_ACCESO')) { <button type="button" class="btn" (click)="access(d)">{{ d.acceso ? 'Restablecer contraseña' : 'Crear acceso' }}</button> }
+          <div class="student-portal-fact"><dt>Portal del estudiante</dt><dd>
+            @if (d.acceso) {
+              <div class="student-portal-inline"><span class="tag" [class.green]="d.acceso.activo" [class.red]="!d.acceso.activo">{{ d.acceso.activo ? 'Activo' : 'Desactivado' }}</span><div class="student-portal-details"><strong class="mono">{{ d.acceso.usuario }}</strong><small>{{ d.acceso.ultimoIngreso ? 'Último ingreso ' + dateTime(d.acceso.ultimoIngreso) : 'Aún no inicia sesión' }}</small></div>@if (auth.can('ALUMNOS_ACCESO')) { <button type="button" class="btn btn-link student-portal-action" (click)="access(d)">Restablecer clave</button> }</div>
+            } @else {
+              <div class="student-portal-inline"><span class="tag amber">Sin acceso</span>@if (auth.can('ALUMNOS_ACCESO')) { <button type="button" class="btn btn-link student-portal-action" (click)="access(d)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Crear acceso</button> }</div>
+            }
           </dd></div>
         }
         @if (d.alumno.mensualidad !== undefined) { <div><dt>Mensualidad</dt><dd>{{ d.alumno.mensualidad === null ? 'General' : cash(d.alumno.mensualidad) }} · día {{ d.alumno.diaPago ?? 'general' }}</dd></div> }
@@ -67,7 +69,7 @@ type Tab = 'asistencia' | 'mataderos' | 'apoderados' | 'pagos';
           }
           @case ('mataderos') {
             <table><thead><tr><th>Fecha</th><th>Matadero</th><th>Marcadas</th><th>Nota</th></tr></thead><tbody>
-              @for (m of d.mataderos; track m.id) { <tr><td>{{ date(m.fecha) }}</td><td><a [routerLink]="['/mataderos', m.id]">{{ m.titulo }}</a></td><td class="mono">{{ m.respuestas }}</td><td>{{ m.nota === null ? 'Al cerrar' : n(m.nota) + ' / ' + n(m.maximo) }}</td></tr> }
+              @for (m of d.mataderos; track m.id) { <tr class="clickable-row" role="link" tabindex="0" (click)="openMatadero($event, m.id)" (keydown.enter)="openMatadero($event, m.id)"><td>{{ date(m.fecha) }}</td><td><a [routerLink]="['/mataderos', m.id]" (click)="$event.stopPropagation()">{{ m.titulo }}</a></td><td class="mono">{{ m.respuestas }}</td><td>{{ m.nota === null ? 'Al cerrar' : n(m.nota) + ' / ' + n(m.maximo) }}</td></tr> }
               @empty { <tr><td colspan="4" class="empty">Sin mataderos rendidos</td></tr> }
             </tbody></table>
           }
@@ -106,6 +108,10 @@ export class StudentPage {
   readonly n = num;
 
   constructor() { effect(() => { this.id(); untracked(() => void this.load()); }); }
+  openMatadero(event: Event, id: string): void {
+    if ((event.target as HTMLElement).closest('a,button,input,select')) return;
+    void this.router.navigate(['/mataderos', id]);
+  }
   async load(): Promise<void> {
     try { this.data.set(await this.api.get<Record_>('/alumnos/' + this.id())); this.error.set(''); }
     catch (e) { this.error.set(errorText(e)); }

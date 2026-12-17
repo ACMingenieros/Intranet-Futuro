@@ -1,5 +1,6 @@
 package pe.academiafuturo.siga.controller;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -12,35 +13,20 @@ import pe.academiafuturo.siga.service.HorarioService;
 @RequestMapping("/api/horarios")
 public class HorarioController {
     private final HorarioService horarios;
-
-    public HorarioController(HorarioService horarios) {
-        this.horarios = horarios;
-    }
+    public HorarioController(HorarioService horarios) { this.horarios = horarios; }
 
     @GetMapping
     @PreAuthorize("hasAuthority('AULAS_VER')")
-    public List<Map<String, Object>> listar(@RequestParam(required = false) UUID aulaId) {
-        return horarios.listar(aulaId);
+    public List<Map<String, Object>> calendario(@RequestParam(required = false) LocalDate desde,
+            @RequestParam(required = false) LocalDate hasta, @RequestParam(required = false) UUID aulaId) {
+        return horarios.calendario(desde, hasta, aulaId);
     }
-
-    @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("hasAuthority('HORARIOS_GESTIONAR')")
-    public Map<String, Object> crear(@RequestBody HorarioService.Datos body) {
-        return Map.of("id", horarios.crear(body));
-    }
-
-    @PutMapping("/{id}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    @PreAuthorize("hasAuthority('HORARIOS_GESTIONAR')")
-    public void editar(@PathVariable UUID id, @RequestBody HorarioService.Datos body) {
-        horarios.editar(id, body);
-    }
-
-    @DeleteMapping("/{id}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    @PreAuthorize("hasAuthority('HORARIOS_GESTIONAR')")
-    public void eliminar(@PathVariable UUID id) {
-        horarios.eliminar(id);
-    }
+    @GetMapping("/aulas") @PreAuthorize("hasAuthority('AULAS_VER')")
+    public List<Map<String, Object>> aulas() { return horarios.aulas(); }
+    @PostMapping("/clases") @ResponseStatus(HttpStatus.CREATED) @PreAuthorize("hasAuthority('HORARIOS_GESTIONAR')")
+    public void crearClase(@RequestBody HorarioService.Clase body) { horarios.crearClase(body); }
+    @PostMapping("/sin-clases") @ResponseStatus(HttpStatus.CREATED) @PreAuthorize("hasAuthority('HORARIOS_GESTIONAR')")
+    public HorarioService.ResultadoSinClase crearSinClase(@RequestBody HorarioService.SinClase body) { return horarios.crearSinClase(body); }
+    @DeleteMapping("/sin-clases") @ResponseStatus(HttpStatus.NO_CONTENT) @PreAuthorize("hasAuthority('HORARIOS_GESTIONAR')")
+    public void eliminarSinClase(@RequestParam UUID aulaId, @RequestParam LocalDate fecha) { horarios.eliminarSinClase(aulaId, fecha); }
 }

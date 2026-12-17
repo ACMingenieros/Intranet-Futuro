@@ -14,6 +14,7 @@ import pe.academiafuturo.siga.service.ApoderadoService;
 import pe.academiafuturo.siga.service.AulaService;
 import pe.academiafuturo.siga.service.CuentaAlumnoService;
 import pe.academiafuturo.siga.service.FotoService;
+import pe.academiafuturo.siga.service.ImportacionApoderadoService;
 
 /** Aulas, ciclos, alumnos y apoderados. */
 @RestController
@@ -24,14 +25,16 @@ public class AcademiaController {
     private final ApoderadoService apoderados;
     private final FotoService fotos;
     private final CuentaAlumnoService cuentas;
+    private final ImportacionApoderadoService importacionApoderados;
 
     public AcademiaController(AulaService aulas, AlumnoService alumnos, ApoderadoService apoderados, FotoService fotos,
-                              CuentaAlumnoService cuentas) {
+                              CuentaAlumnoService cuentas, ImportacionApoderadoService importacionApoderados) {
         this.cuentas = cuentas;
         this.fotos = fotos;
         this.aulas = aulas;
         this.alumnos = alumnos;
         this.apoderados = apoderados;
+        this.importacionApoderados = importacionApoderados;
     }
 
     private static Map<String, UUID> id(UUID value) {
@@ -176,5 +179,19 @@ public class AcademiaController {
     @PreAuthorize("hasAuthority('APODERADOS')")
     public void eliminarApoderado(@PathVariable UUID apoderadoId) {
         apoderados.eliminar(apoderadoId);
+    }
+
+    public record TablaApoderados(List<List<String>> filas, boolean confirmar) {}
+
+    @GetMapping("/importar/apoderados/plantilla")
+    @PreAuthorize("hasAuthority('APODERADOS')")
+    public ResponseEntity<byte[]> plantillaApoderados() {
+        return Descargas.xlsx("plantilla-apoderados.xlsx", importacionApoderados.plantilla());
+    }
+
+    @PostMapping("/importar/apoderados")
+    @PreAuthorize("hasAuthority('APODERADOS')")
+    public Map<String, Object> importarApoderados(@RequestBody TablaApoderados body) {
+        return importacionApoderados.procesar(body.filas(), body.confirmar());
     }
 }
