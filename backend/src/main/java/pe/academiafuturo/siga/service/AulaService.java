@@ -79,6 +79,8 @@ public class AulaService {
                      + (SELECT count(*) FROM marca WHERE aula_id = :id) + (SELECT count(*) FROM matadero_aula WHERE aula_id = :id)
                 """, p) > 0)
             throw ApiException.conflict("El aula tiene alumnos, asistencias o mataderos. Desactívala en lugar de eliminarla.");
+        db.run("DELETE FROM calendario_clase WHERE aula_id = :id", p);
+        db.run("DELETE FROM calendario_sin_clase WHERE aula_id = :id", p);
         db.run("DELETE FROM aula WHERE id = :id", p);
         bitacora.registrar("ELIMINAR", "aula", id, "Eliminó el aula " + before.get("nombre"), before, null);
     }

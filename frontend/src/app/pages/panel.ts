@@ -53,7 +53,8 @@ const DOC_MAX = 12;
         <div class="mark-overlay" (click)="dismiss()">
           <div class="mark-modal" [attr.data-kind]="kind(mark)" role="alertdialog" aria-labelledby="mark-title">
             <div class="mark-band">
-              <span class="mark-symbol" aria-hidden="true">{{ symbol(mark) }}</span>
+              @if (photo(); as src) { <img class="mark-photo" [src]="src" alt="Foto del alumno" /> }
+              @else { <span class="mark-symbol" aria-hidden="true">{{ symbol(mark) }}</span> }
               <h2 id="mark-title">{{ heading(mark) }}</h2>
             </div>
             <div class="mark-content">
@@ -103,6 +104,9 @@ export class PanelPage implements OnDestroy {
   readonly dniError = signal('');
   readonly busy = signal(false);
   readonly result = signal<MarkResult | null>(null);
+  /** Foto del alumno que acaba de marcar, para que el auxiliar vea que es la persona correcta. */
+  readonly photo = signal<string | null>(null);
+  private photoRequest = 0;
   readonly state = signal<PanelState | null>(null);
   readonly problem = signal('');
   readonly exiting = signal(false);
@@ -133,7 +137,7 @@ export class PanelPage implements OnDestroy {
   });
 
   constructor() { void this.load(); }
-  ngOnDestroy(): void { clearInterval(this.clockTimer); clearInterval(this.refreshTimer); clearTimeout(this.resultTimer); }
+  ngOnDestroy(): void { clearInterval(this.clockTimer); clearInterval(this.refreshTimer); clearTimeout(this.resultTimer); this.setPhoto(null); }
 
   async load(): Promise<void> {
     try {
@@ -154,7 +158,12 @@ export class PanelPage implements OnDestroy {
   }
   erase(): void { this.dniError.set(''); this.dni.update(v => v.slice(0, -1)); }
   clear(): void { this.dniError.set(''); this.dni.set(''); }
-  dismiss(): void { clearTimeout(this.resultTimer); this.result.set(null); }
+  dismiss(): void { clearTimeout(this.resultTimer); this.result.set(null); this.setPhoto(null); }
+  private setPhoto(url: string | null): void {
+    const old = this.photo();
+    if (old) URL.revokeObjectURL(old);
+    this.photo.set(url);
+  }
 
   @HostListener('window:keydown', ['$event'])
   onKey(event: KeyboardEvent): void {
@@ -193,7 +202,15 @@ export class PanelPage implements OnDestroy {
   }
   private show(result: MarkResult): void {
     clearTimeout(this.resultTimer);
+    this.setPhoto(null);
     this.result.set(result);
+    const request = ++this.photoRequest;
+    if (result.alumnoId && ['ASISTIO', 'TARDANZA', 'YA_MARCADO'].includes(result.resultado)) {
+      void this.api.imageUrl(`/panel/foto/${result.alumnoId}`).then(url => {
+        if (url && request === this.photoRequest && this.result() === result) this.setPhoto(url);
+        else if (url) URL.revokeObjectURL(url);
+      });
+    }
     this.resultTimer = setTimeout(() => this.dismiss(), RESULT_MS);
   }
 

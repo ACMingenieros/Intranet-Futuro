@@ -44,6 +44,12 @@ public class AsistenciaController {
         panel.abrir(body.aulaIds(), body.clave());
     }
 
+    @GetMapping("/panel/aulas")
+    @PreAuthorize("hasAuthority('PANEL')")
+    public List<Map<String, Object>> aulasPanel() {
+        return panel.aulasHoy();
+    }
+
     @GetMapping("/panel/estado")
     @PreAuthorize("hasAuthority('PANEL_ACTIVO')")
     public Map<String, Object> estado() {

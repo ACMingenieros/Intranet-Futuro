@@ -43,11 +43,23 @@ public class PanelService {
         if (!user.aulas().containsAll(chosen)) throw ApiException.forbidden("Solo puedes abrir aulas asignadas a tu usuario");
         if (db.count("SELECT count(*) FROM aula WHERE id IN (:aulas) AND hay_clase(id,:hoy)",
                 Db.p("aulas", Db.ids(chosen), "hoy", reloj.hoy())) == 0)
-            throw ApiException.conflict("No hay clases programadas hoy en las aulas seleccionadas; no se puede abrir el registro.");
+            throw ApiException.conflict("Hoy no hay clases programadas en las aulas elegidas, así que el panel no puede abrirse. Pide a la oficina que revise el Calendario de clases.");
         verificarClave(user, clave);
         db.run("UPDATE sesion_renovacion SET panel_aulas = :aulas, panel_ultimo = now() WHERE id = :id",
                 Db.p("aulas", chosen.stream().map(UUID::toString).collect(Collectors.joining(",")), "id", user.sesionId()));
         bitacora.registrar("PANEL_ABRIR", "panel", user.sesionId(), "Abrió el panel de marcado: " + nombres(chosen));
+    }
+
+    /** Aulas del auxiliar con su clase de hoy, para elegir cuáles abrir en el panel. */
+    public List<Map<String, Object>> aulasHoy() {
+        UsuarioActual user = Actual.usuario();
+        return db.list("""
+                SELECT a.id, a.nombre, hay_clase(a.id, :hoy) AS "hayClase",
+                       (SELECT string_agg(to_char(h.hora_inicio, 'HH24:MI') || '–' || to_char(h.hora_fin, 'HH24:MI'), ', ' ORDER BY h.hora_inicio)
+                          FROM calendario_clase h WHERE h.aula_id = a.id AND h.dia_semana = :dia AND :hoy BETWEEN h.fecha_inicio AND h.fecha_fin) AS horario,
+                       EXISTS (SELECT 1 FROM calendario_sin_clase x WHERE x.aula_id = a.id AND x.fecha = :hoy) AS "sinClases"
+                  FROM aula a WHERE a.id IN (:aulas) ORDER BY a.nombre
+                """, Db.p("hoy", reloj.hoy(), "dia", reloj.hoy().getDayOfWeek().getValue(), "aulas", Db.ids(user.aulas())));
     }
 
     @Transactional

@@ -7,7 +7,7 @@ package pe.academiafuturo.siga.security;
 public enum Permiso {
     AULAS_VER("Aulas y horarios", "Ver aulas, ciclos y horarios"),
     AULAS_GESTIONAR("Aulas y horarios", "Crear, editar y eliminar aulas y ciclos"),
-    HORARIOS_GESTIONAR("Aulas y horarios", "Crear, editar y eliminar horarios"),
+    HORARIOS_GESTIONAR("Aulas y horarios", "Programar clases, cambiar su fecha final, quitarlas y marcar días sin clases"),
     TODAS_LAS_AULAS("Aulas y horarios", "Trabajar con todas las aulas. Sin este permiso, la persona solo ve las aulas que se le asignen"),
 
     ALUMNOS_VER("Estudiantes", "Ver la lista y la ficha de los estudiantes"),

@@ -59,9 +59,10 @@ export class ResultsPage {
   readonly order = signal('puesto');
   readonly error = signal('');
   readonly filtersOpen = signal(false);
-  from = today();
+  /** Abre con el mes en curso, como Reportes: un solo día casi siempre sale vacío. */
+  from = today().slice(0, 8) + '01';
   to = today();
-  appliedFrom = today();
+  appliedFrom = today().slice(0, 8) + '01';
   appliedTo = today();
   room = '';
   private request = 0;
@@ -77,7 +78,7 @@ export class ResultsPage {
   percent(total: number, max: number): string { return max ? Math.round(total / max * 100) + '%' : '—'; }
   resetFilters(): void {
     this.query.set(''); this.order.set('puesto'); this.room = '';
-    this.from = this.to = today();
+    this.from = today().slice(0, 8) + '01'; this.to = today();
     void this.load();
   }
   fromChanged(desdeInput: HTMLInputElement, hastaInput: HTMLInputElement): void {

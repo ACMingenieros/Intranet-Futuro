@@ -61,6 +61,16 @@ public class DemoService {
             db.run("INSERT INTO aula (id, nombre, ciclo_id, hora_entrada, demo) VALUES (:id, :n, :c, :h, TRUE)",
                     Db.p("id", id, "n", r[0], "c", cycle, "h", LocalTime.parse(r[1])));
         }
+        // Sin calendario no se abre el panel ni se cuentan faltas: el ejemplo trae clases de lunes a sábado.
+        for (int r = 0; r < rooms.size(); r++) {
+            LocalTime start = LocalTime.parse(roomData[r][1]);
+            for (int dia = 1; dia <= 6; dia++)
+                db.run("""
+                        INSERT INTO calendario_clase (id, aula_id, dia_semana, fecha_inicio, fecha_fin, hora_inicio, hora_fin)
+                        VALUES (:id, :aula, :dia, :desde, :hasta, :inicio, :fin)
+                        """, Db.p("id", UUID.randomUUID(), "aula", rooms.get(r), "dia", dia, "desde", today.minusMonths(2).withDayOfMonth(1),
+                        "hasta", today.plusMonths(3), "inicio", start, "fin", start.plusHours(5)));
+        }
         String[] careers = {"Ingeniería de Sistemas e Informática", "Medicina Humana", "Derecho", "Enfermería", "Contabilidad"};
         String[] conditions = {"CPU", "Pre", "Colegiales"};
         List<UUID> students = new ArrayList<>();
@@ -155,13 +165,17 @@ public class DemoService {
         db.run("DELETE FROM matadero WHERE demo", Db.p());
         db.run("DELETE FROM alumno WHERE demo", Db.p());
         // Un aula de ejemplo que ya tenga datos reales se conserva.
-        db.run("""
-                DELETE FROM aula a WHERE a.demo
+        List<UUID> libres = db.list("""
+                SELECT a.id FROM aula a WHERE a.demo
                    AND NOT EXISTS (SELECT 1 FROM alumno s WHERE s.aula_id = a.id)
                    AND NOT EXISTS (SELECT 1 FROM alumno_aula h WHERE h.aula_id = a.id)
                    AND NOT EXISTS (SELECT 1 FROM marca m WHERE m.aula_id = a.id)
                    AND NOT EXISTS (SELECT 1 FROM matadero_aula x WHERE x.aula_id = a.id)
-                """, Db.p());
+                """, Db.p()).stream().map(r -> (UUID) r.get("id")).toList();
+        var p = Db.p("ids", Db.ids(libres));
+        db.run("DELETE FROM calendario_clase WHERE aula_id IN (:ids)", p);
+        db.run("DELETE FROM calendario_sin_clase WHERE aula_id IN (:ids)", p);
+        db.run("DELETE FROM aula WHERE id IN (:ids)", p);
         db.run("UPDATE aula SET demo = FALSE WHERE demo", Db.p());
         db.run("DELETE FROM ciclo_academico c WHERE c.demo AND NOT EXISTS (SELECT 1 FROM aula a WHERE a.ciclo_id = c.id)", Db.p());
         db.run("UPDATE ciclo_academico SET demo = FALSE WHERE demo", Db.p());
