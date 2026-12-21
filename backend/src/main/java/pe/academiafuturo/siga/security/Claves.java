@@ -1,6 +1,9 @@
 package pe.academiafuturo.siga.security;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Collection;
+import java.util.Map;
+import java.util.stream.Collectors;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import pe.academiafuturo.siga.common.ApiException;
@@ -27,6 +30,12 @@ public class Claves {
     public String cifrarDocumento(String documento) {
         if (documento == null || documento.isBlank()) throw ApiException.bad("El alumno no tiene documento");
         return encoder.encode(documento);
+    }
+
+    /** Cifra varios documentos a la vez, usando todos los núcleos: uno por uno, 1000 alumnos tardan más de un minuto. */
+    public Map<String, String> cifrarDocumentos(Collection<String> documentos) {
+        return documentos.parallelStream().distinct()
+                .collect(Collectors.toConcurrentMap(d -> d, this::cifrarDocumento));
     }
 
     public boolean coincide(String clave, String hash) {

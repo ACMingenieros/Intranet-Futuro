@@ -9,7 +9,7 @@ export type Permission =
 export interface Ref { id: string; nombre: string; }
 export interface Me {
   id: string; login: string; nombre: string; tipo: 'PERSONAL' | 'ALUMNO'; rol: string; superadmin: boolean;
-  permisos: Permission[]; debeCambiarClave: boolean; enPanel: boolean; aulas: Ref[]; panelAulas: string[]; academia: string;
+  permisos: Permission[]; debeCambiarClave: boolean; enPanel: boolean; panelBloqueado: boolean; aulas: Ref[]; panelAulas: string[]; academia: string;
 }
 export interface Room extends Ref {
   cicloId: string | null; ciclo: string | null; horaEntrada: string; toleranciaMin: number; activa: boolean; alumnos: number;

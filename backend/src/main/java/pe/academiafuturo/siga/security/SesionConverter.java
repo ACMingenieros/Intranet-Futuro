@@ -37,8 +37,8 @@ public class SesionConverter implements Converter<Jwt, AbstractAuthenticationTok
         Map<String, Object> row = db.one("""
                 SELECT u.id, u.login, u.nombre, u.rol_id, r.nombre AS rol, coalesce(r.superadmin, FALSE) AS superadmin,
                        u.alumno_id, u.debe_cambiar_clave AS cambiar,
-                       CASE WHEN s.panel_ultimo IS NULL OR s.panel_ultimo < now() - interval '15 minutes'
-                            THEN NULL ELSE s.panel_aulas END AS panel
+                       s.panel_aulas AS panel,
+                       coalesce(s.panel_ultimo < now() - interval '15 minutes', TRUE) AS inactivo
                   FROM sesion_renovacion s JOIN usuario u ON u.id = s.usuario_id LEFT JOIN rol r ON r.id = u.rol_id
                  WHERE s.id = :sid AND s.revocado_en IS NULL AND s.vence_en > now() AND u.activo
                 """, Db.p("sid", sesionId))
@@ -52,7 +52,8 @@ public class SesionConverter implements Converter<Jwt, AbstractAuthenticationTok
         Set<UUID> panel = new HashSet<>();
         String stored = (String) row.get("panel");
         if (stored != null) {
-            // Si le quitan todas las aulas, la sesión sigue en modo panel y no recupera permisos.
+            // La sesión sigue en modo panel hasta que alguien escriba la contraseña: el tiempo sin uso
+            // lo bloquea, nunca lo abre. Si le quitan todas las aulas, la sesión sigue en modo panel y no recupera permisos.
             Arrays.stream(stored.split(",")).map(UUID::fromString).forEach(panel::add);
         }
         boolean superadmin = (Boolean) row.get("superadmin");
@@ -69,7 +70,8 @@ public class SesionConverter implements Converter<Jwt, AbstractAuthenticationTok
         }
         String rol = row.get("alumno_id") != null ? "Alumno" : (String) row.get("rol");
         UsuarioActual user = new UsuarioActual(userId, (String) row.get("login"), (String) row.get("nombre"), rol,
-                superadmin, (UUID) row.get("alumno_id"), sesionId, (Boolean) row.get("cambiar"), aulas, panel, concedidos);
+                superadmin, (UUID) row.get("alumno_id"), sesionId, (Boolean) row.get("cambiar"), aulas, panel,
+                (Boolean) row.get("inactivo"), concedidos);
         return new Autenticacion(user, jwt);
     }
 

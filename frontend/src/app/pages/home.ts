@@ -27,6 +27,8 @@ interface Home {
           </div>
         }
       </div>
+      @if (!auth.can('AULAS_VER')) { <p class="info-strip">Usa el menú para entrar a lo que tu rol permite.</p> }
+      @else {
       @if (!d.aulas.length) {
         <div class="info-strip">
           @if (auth.can('AULAS_GESTIONAR')) { Para empezar: <a routerLink="/aulas">crea las aulas</a>, luego <a routerLink="/alumnos">registra o importa a los alumnos</a> y <a routerLink="/usuarios">crea los usuarios auxiliares</a>. Para probar sin datos reales usa <a routerLink="/configuracion">Configuración → datos de ejemplo</a>. }
@@ -53,6 +55,7 @@ interface Home {
           </tbody>
         </table></div>
       </section>
+      }
       @if (d.mataderosAbiertos) {
         <section class="surface">
           <div class="section-heading"><div><h2>Mataderos abiertos</h2></div><a class="btn" routerLink="/mataderos">Ver todos</a></div>

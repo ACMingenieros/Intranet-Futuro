@@ -39,6 +39,8 @@ public enum Permiso {
 
     /** Interno: único permiso de una sesión que está en modo panel. */
     PANEL_ACTIVO(null, null),
+    /** Interno: el panel lleva 15 minutos sin uso; solo se puede reabrir o cerrar con la contraseña. */
+    PANEL_BLOQUEADO(null, null),
     /** Interno: única puerta de una cuenta de alumno. */
     PORTAL_ALUMNO(null, null);
 

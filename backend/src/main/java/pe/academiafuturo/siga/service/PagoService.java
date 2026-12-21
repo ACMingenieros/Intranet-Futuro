@@ -131,6 +131,7 @@ public class PagoService {
         String concept = AulaService.texto(d.concepto(), 120, "Escribe el concepto");
         monto(d.monto(), false);
         if (d.vence() == null) throw ApiException.bad("Indica la fecha de vencimiento");
+        reloj.razonable(d.vence(), "La fecha de vencimiento no es válida");
         UUID id = UUID.randomUUID();
         db.run("INSERT INTO cargo (id, alumno_id, concepto, vence, monto) VALUES (:id, :a, :c, :v, :m)",
                 Db.p("id", id, "a", d.alumnoId(), "c", concept, "v", d.vence(), "m", d.monto()));
@@ -146,6 +147,7 @@ public class PagoService {
         String concept = AulaService.texto(d.concepto(), 120, "Escribe el concepto");
         monto(d.monto(), false);
         if (d.vence() == null) throw ApiException.bad("Indica la fecha de vencimiento");
+        reloj.razonable(d.vence(), "La fecha de vencimiento no es válida");
         String reason = AulaService.texto(d.motivo(), 300, "Escribe el motivo del cambio");
         if (d.monto().compareTo((BigDecimal) before.get("pagado")) < 0)
             throw ApiException.bad("El monto no puede ser menor que lo ya pagado");

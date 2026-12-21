@@ -73,16 +73,16 @@ public class ImportacionApoderadoService {
             String apellidos = cell(raw, index, "apellidos");
             String telefono = cell(raw, index, "telefono");
             String parentesco = cell(raw, index, "parentesco");
-            String hijoDni = dni(cell(raw, index, "estudiante"));
+            String hijoDni = documento(cell(raw, index, "estudiante"));
             try {
                 if (nombres.isBlank()) throw ApiException.bad("Faltan los nombres del apoderado");
                 if (apellidos.isBlank()) throw ApiException.bad("Faltan los apellidos del apoderado");
                 if (!dni.isEmpty() && !dni.matches("\\d{8}")) throw ApiException.bad("El DNI del apoderado debe tener 8 dígitos");
-                if (!hijoDni.matches("\\d{8}")) throw ApiException.bad("El DNI del estudiante debe tener 8 dígitos");
+                if (Documento.buscable(hijoDni) == null) throw ApiException.bad("El documento del estudiante no es válido");
                 if (!telefono.isEmpty() && !telefono.matches("[0-9+ ()-]{6,20}")) throw ApiException.bad("El teléfono no es válido");
                 if (parentesco.isBlank()) throw ApiException.bad("Indica el parentesco");
                 UUID hijo = db.one("SELECT id FROM alumno WHERE dni = :dni", Db.p("dni", hijoDni))
-                        .map(r -> (UUID) r.get("id")).orElseThrow(() -> ApiException.notFound("Estudiante no encontrado para el DNI " + hijoDni));
+                        .map(r -> (UUID) r.get("id")).orElseThrow(() -> ApiException.notFound("Estudiante no encontrado para el documento " + hijoDni));
                 String key = !dni.isEmpty() ? "dni:" + dni : "datos:" + Texto.clave(nombres + " " + apellidos + " " + telefono + " " + parentesco);
                 Apoderado parent = groups.get(key);
                 if (parent == null) {
@@ -136,8 +136,10 @@ public class ImportacionApoderadoService {
         return column == null || column >= row.size() || row.get(column) == null ? "" : row.get(column).trim();
     }
 
-    private static String dni(String value) {
-        String cleaned = value.replaceAll("\\s", "");
-        return cleaned.matches("\\d{7}") ? "0" + cleaned : cleaned;
+    /** Completa el cero que Excel quita a un DNI, salvo que el número tal cual ya sea de alguien (un pasaporte). */
+    private String documento(String value) {
+        String cleaned = value.replaceAll("\\s", "").toUpperCase(Locale.ROOT);
+        return cleaned.matches("\\d{7}") && db.count("SELECT count(*) FROM alumno WHERE dni = :dni", Db.p("dni", cleaned)) == 0
+                ? "0" + cleaned : cleaned;
     }
 }

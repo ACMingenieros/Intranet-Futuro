@@ -5,6 +5,7 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pe.academiafuturo.siga.common.*;
@@ -40,7 +41,7 @@ public class HorarioService {
     public List<Map<String, Object>> calendario(LocalDate desde, LocalDate hasta, UUID aulaId) {
         UsuarioActual user = Actual.usuario();
         if (aulaId != null && !user.veAula(aulaId)) throw ApiException.forbidden("Esa aula no está asignada a tu usuario");
-        LocalDate to = hasta == null ? LocalDate.now() : hasta;
+        LocalDate to = hasta == null ? reloj.hoy() : hasta;
         LocalDate from = desde == null ? to.withDayOfMonth(1) : desde;
         if (from.isAfter(to)) throw ApiException.bad("La fecha inicial es posterior a la final");
         if (ChronoUnit.DAYS.between(from, to) > 400) throw ApiException.bad("El rango máximo es de 400 días");
@@ -79,6 +80,8 @@ public class HorarioService {
     @Transactional
     public void crearClase(Clase d) {
         if (d == null || d.desde() == null || d.hasta() == null || d.desde().isAfter(d.hasta())) throw ApiException.bad("Indica un rango de fechas válido");
+        reloj.razonable(d.desde(), "La fecha de inicio no es válida");
+        reloj.razonable(d.hasta(), "La fecha final no es válida");
         if (ChronoUnit.DAYS.between(d.desde(), d.hasta()) > 400) throw ApiException.bad("El periodo máximo es de 400 días");
         if (d.dias() == null || d.dias().isEmpty() || d.dias().stream().anyMatch(day -> day < 1 || day > 7)) throw ApiException.bad("Selecciona los días de clase");
         validarHoras(d.horaInicio(), d.horaFin());
@@ -89,25 +92,38 @@ public class HorarioService {
             db.run("INSERT INTO calendario_clase(id,aula_id,dia_semana,fecha_inicio,fecha_fin,hora_inicio,hora_fin) VALUES(:id,:aula,:dia,:desde,:hasta,:inicio,:fin)",
                 Db.p("id", UUID.randomUUID(), "aula", aula, "dia", dia, "desde", d.desde(), "hasta", d.hasta(), "inicio", d.horaInicio(), "fin", d.horaFin()));
         }
-        bitacora.registrar("CREAR", "horario", UUID.randomUUID(), "Programó clases recurrentes del " + d.desde() + " al " + d.hasta());
+        bitacora.registrar("CREAR", "horario", UUID.randomUUID(), "Programó clases del " + DMY.format(d.desde()) + " al " + DMY.format(d.hasta())
+                + ", " + d.horaInicio() + "–" + d.horaFin() + ", " + dias.stream().sorted().map(dia -> DIAS[dia - 1]).collect(Collectors.joining(", "))
+                + ": " + nombres(aulas));
     }
 
     @Transactional
     public ResultadoSinClase crearSinClase(SinClase d) {
         if (d == null || d.fecha() == null) throw ApiException.bad("Selecciona la fecha sin clases");
+        reloj.razonable(d.fecha(), "La fecha sin clases no es válida");
         String motivo = d.motivo() == null || d.motivo().isBlank() ? null : AulaService.texto(d.motivo(), 160, "Motivo no válido");
         List<UUID> aulas = aulasVisibles(d.aulas());
         long marcas = db.count("SELECT count(*) FROM marca WHERE fecha=:fecha AND aula_id IN (:aulas)", Db.p("fecha", d.fecha(), "aulas", Db.ids(aulas)));
         if (marcas > 0 && !Boolean.TRUE.equals(d.confirmarRegistros())) return new ResultadoSinClase(true, marcas);
         for (UUID aula : aulas) db.run("INSERT INTO calendario_sin_clase(id,aula_id,fecha,motivo) VALUES(:id,:aula,:fecha,:motivo) ON CONFLICT(aula_id,fecha) DO UPDATE SET motivo=excluded.motivo", Db.p("id", UUID.randomUUID(), "aula", aula, "fecha", d.fecha(), "motivo", motivo));
-        bitacora.registrar("CREAR", "sin_clases", UUID.randomUUID(), "Marcó día sin clases " + d.fecha());
+        bitacora.registrar("CREAR", "sin_clases", UUID.randomUUID(), "Marcó día sin clases " + DMY.format(d.fecha()) + ": " + nombres(aulas)
+                + (motivo == null ? "" : ". Motivo: " + motivo));
         return new ResultadoSinClase(false, marcas);
     }
 
     @Transactional
     public void eliminarSinClase(UUID aula, LocalDate fecha) {
         aulasVisibles(List.of(aula));
-        db.run("DELETE FROM calendario_sin_clase WHERE aula_id=:aula AND fecha=:fecha", Db.p("aula", aula, "fecha", fecha));
+        int borradas = db.run("DELETE FROM calendario_sin_clase WHERE aula_id=:aula AND fecha=:fecha", Db.p("aula", aula, "fecha", fecha));
+        // Volver a contar un día como clase puede crear faltas: debe quedar anotado quién lo hizo.
+        if (borradas > 0) bitacora.registrar("ELIMINAR", "sin_clases", aula, "Restableció las clases del " + DMY.format(fecha) + ": " + nombres(List.of(aula)));
+    }
+
+    /** Nombres de las aulas; con muchas se resume para que quepa en la bitácora. */
+    private String nombres(List<UUID> aulas) {
+        List<String> all = db.list("SELECT nombre FROM aula WHERE id IN (:aulas) ORDER BY nombre", Db.p("aulas", Db.ids(aulas)))
+                .stream().map(r -> (String) r.get("nombre")).toList();
+        return String.join(", ", all.subList(0, Math.min(6, all.size()))) + (all.size() > 6 ? " y " + (all.size() - 6) + " más" : "");
     }
 
     /** Programaciones agrupadas como se crearon: un bloque = aula + periodo + horario, con sus días. */
@@ -140,6 +156,7 @@ public class HorarioService {
     @Transactional
     public void cambiarFin(CambiarFin d) {
         if (d == null || d.hasta() == null) throw ApiException.bad("Indica la nueva fecha final");
+        reloj.razonable(d.hasta(), "La fecha final no es válida");
         List<Map<String, Object>> filas = filas(d.ids());
         for (Map<String, Object> f : filas) {
             LocalDate desde = (LocalDate) f.get("desde");

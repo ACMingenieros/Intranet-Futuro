@@ -34,11 +34,16 @@ public class PanelService {
     public record Marcado(String resultado, UUID alumnoId, String nombre, String estado, String fecha, String hora, String aula) {
     }
 
-    /** Abrir el panel exige la contraseña del auxiliar: una sesión desatendida no basta. */
+    /**
+     * Abrir el panel exige la contraseña del auxiliar: una sesión desatendida no basta.
+     * Con el panel bloqueado por falta de uso reabre las mismas aulas, sin importar cuáles se pidan.
+     */
     @Transactional
     public void abrir(List<UUID> aulaIds, String clave) {
         UsuarioActual user = Actual.usuario();
-        Set<UUID> chosen = new LinkedHashSet<>(aulaIds == null ? List.<UUID>of() : aulaIds);
+        if (!user.concedidos().contains(Permiso.PANEL)) throw ApiException.forbidden("Tu usuario ya no puede abrir el panel. Ciérralo con tu contraseña.");
+        Set<UUID> chosen = new LinkedHashSet<>(user.enPanel() ? user.panelAulas() : aulaIds == null ? List.<UUID>of() : aulaIds);
+        if (user.enPanel()) chosen.retainAll(user.aulas());
         if (chosen.isEmpty()) throw ApiException.bad("Elige al menos un aula");
         if (!user.aulas().containsAll(chosen)) throw ApiException.forbidden("Solo puedes abrir aulas asignadas a tu usuario");
         if (db.count("SELECT count(*) FROM aula WHERE id IN (:aulas) AND hay_clase(id,:hoy)",
@@ -147,13 +152,10 @@ public class PanelService {
 
     private void verificarClave(UsuarioActual user, String clave) {
         String key = "panel|" + user.sesionId();
-        intentos.verificar(key);
+        intentos.reservar(key);
         String hash = (String) db.require("SELECT password_hash AS hash FROM usuario WHERE id = :id",
                 Db.p("id", user.id()), "Usuario no encontrado").get("hash");
-        if (!claves.coincide(clave, hash)) {
-            intentos.fallo(key);
-            throw ApiException.bad("Contraseña incorrecta");
-        }
+        if (!claves.coincide(clave, hash)) throw ApiException.bad("Contraseña incorrecta");
         intentos.exito(key);
     }
 

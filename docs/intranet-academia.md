@@ -11,7 +11,7 @@ Este documento manda sobre las entregas anteriores de `docs/`, que describen la 
 | Secretaría | Alumnos, apoderados, cobros, justificaciones (registrar), reportes. |
 | Auxiliar | Panel de marcado, corregir asistencia y registrar respuestas de mataderos abiertos, solo de sus aulas. |
 
-La definición exacta está en `backend/src/main/java/pe/academiafuturo/siga/security/Rol.java`.
+Son ejemplos: cada rol lo crea el superadministrador en «Roles y permisos». El catálogo exacto de permisos está en `backend/src/main/java/pe/academiafuturo/siga/security/Permiso.java`.
 
 ## Fotos
 

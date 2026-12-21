@@ -18,22 +18,22 @@ public class Intentos {
     private record Estado(int fallos, Instant ultimo) {
     }
 
-    public void verificar(String key) {
-        Estado e = estados.get(key);
-        if (e == null) return;
-        Instant libre = e.ultimo().plus(BLOQUEO);
-        if (Instant.now().isAfter(libre)) {
-            estados.remove(key);
-        } else if (e.fallos() >= MAXIMO) {
-            long minutes = Math.max(1, Duration.between(Instant.now(), libre).toMinutes() + 1);
-            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS,
-                    "Demasiados intentos fallidos. Espera " + minutes + " minuto(s).");
-        }
-    }
-
-    public void fallo(String key) {
+    /**
+     * Cuenta el intento antes de revisar la contraseña y en un solo paso: así muchas solicitudes a la vez
+     * no pasan todas el control mientras el contador sigue en cero. Si acierta, exito() lo borra.
+     */
+    public void reservar(String key) {
         if (estados.size() > 5000) estados.values().removeIf(e -> Instant.now().isAfter(e.ultimo().plus(BLOQUEO)));
-        estados.merge(key, new Estado(1, Instant.now()), (old, next) -> new Estado(old.fallos() + 1, Instant.now()));
+        estados.compute(key, (k, e) -> {
+            Instant now = Instant.now();
+            if (e == null || now.isAfter(e.ultimo().plus(BLOQUEO))) return new Estado(1, now);
+            if (e.fallos() >= MAXIMO) {
+                long minutes = Math.max(1, Duration.between(now, e.ultimo().plus(BLOQUEO)).toMinutes() + 1);
+                throw new ApiException(HttpStatus.TOO_MANY_REQUESTS,
+                        "Demasiados intentos fallidos. Espera " + minutes + " minuto(s).");
+            }
+            return new Estado(e.fallos() + 1, now);
+        });
     }
 
     public void exito(String key) {

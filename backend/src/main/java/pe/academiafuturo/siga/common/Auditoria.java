@@ -44,7 +44,7 @@ public class Auditoria {
                         CAST(:antes AS jsonb), CAST(:despues AS jsonb), :ip)
                 """,
                 Db.p("uid", usuarioId == null ? null : usuarioId.toString(),
-                        "usuario", recortar(usuario, 254), "rol", rol, "accion", accion, "entidad", entidad,
+                        "usuario", recortar(usuario, 254), "rol", rol == null ? null : recortar(rol, 60), "accion", accion, "entidad", entidad,
                         "eid", entidadId == null ? null : recortar(entidadId.toString(), 80),
                         "descripcion", recortar(descripcion, 600),
                         "antes", antes == null ? null : json.writeValueAsString(antes),
@@ -59,7 +59,9 @@ public class Auditoria {
     public static String ip() {
         if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes) {
             HttpServletRequest request = attributes.getRequest();
-            return request.getRemoteAddr();
+            // La dirección viene de una cabecera: si llega algo más largo que la columna, no debe impedir el ingreso.
+            String ip = request.getRemoteAddr();
+            return ip == null ? null : recortar(ip, 64);
         }
         return null;
     }

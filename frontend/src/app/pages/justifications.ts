@@ -35,7 +35,7 @@ import { Status } from '../shared/status';
       <thead><tr><th>Fecha</th><th>Alumno</th><th>Motivo</th><th>Registrada por</th><th>Estado</th><th></th></tr></thead>
       <tbody>
         @for (j of pageRows(); track j.id) {
-          <tr><td>{{ date(j.fecha) }}</td><td class="attendance-student justification-student"><a class="student-cell-link" [routerLink]="['/alumnos', j.alumnoId]" [attr.aria-label]="'Ver perfil de ' + j.apellidos + ', ' + j.nombres + ', DNI ' + j.dni"><span>{{ j.apellidos }}, {{ j.nombres }}</span><small>{{ j.aula }}</small></a></td><td class="wrap">{{ j.motivo }}</td><td>{{ j.creadoPor ?? '—' }}</td>
+          <tr><td>{{ date(j.fecha) }}</td><td class="attendance-student justification-student"><a class="student-cell-link" [routerLink]="['/alumnos', j.alumnoId]"><span>{{ j.apellidos }}, {{ j.nombres }}</span><small>{{ j.aula }}</small></a></td><td class="wrap">{{ j.motivo }}</td><td>{{ j.creadoPor ?? '—' }}</td>
             <td><app-status [value]="j.estado" /></td>
             <td class="row-actions">@if (j.estado === 'PENDIENTE' && auth.can('JUSTIFICACION_RESOLVER')) { <button type="button" class="btn btn-primary" (click)="openReview(j, true)">Aprobar</button><button type="button" class="btn" (click)="openReview(j, false)">Rechazar</button> }</td></tr>
         } @empty { <tr><td colspan="6" class="empty">No hay justificaciones para esos filtros.</td></tr> }

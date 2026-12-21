@@ -1,4 +1,4 @@
-import { Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
+import { Component, computed, DestroyRef, effect, HostListener, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
@@ -163,6 +163,9 @@ export class Shell {
       untracked(() => void this.loadNotices());
     });
   }
+
+  @HostListener('document:keydown.escape')
+  closePopover(): void { this.open.set(''); }
 
   isActive(path: string): boolean {
     const url = this.url().split('?')[0];

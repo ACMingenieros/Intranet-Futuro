@@ -1,4 +1,4 @@
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, HostListener, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Api, errorText } from '../core/api';
 import { Auth } from '../core/auth';
@@ -14,7 +14,7 @@ const DAYS_FULL = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábad
 @Component({
   selector: 'app-schedules', imports: [FormsModule],
   template: `
-    <div class="page-title"><div><h1>Calendario de clases</h1><p>Programa días con clases o sin clases.</p></div>
+    <div class="page-title"><div><h1>Calendario de clases</h1><p>{{ manage() ? 'Programa días con clases o sin clases.' : 'Días con clases y sin clases de tus aulas.' }}</p></div>
       @if (manage()) { <div class="title-actions"><button type="button" class="btn" (click)="open('sin-clases')">No hay clases</button><button type="button" class="btn btn-primary" (click)="open()">Programar clases</button></div> }
     </div>
     <section class="surface schedule-calendar">
@@ -77,6 +77,8 @@ const DAYS_FULL = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábad
   `,
 })
 export class SchedulesPage implements OnInit {
+  @HostListener('document:keydown.escape')
+  closeDialog(): void { this.dialog.set(''); }
   private readonly api = inject(Api);
   private readonly auth = inject(Auth);
   private readonly ui = inject(Ui);

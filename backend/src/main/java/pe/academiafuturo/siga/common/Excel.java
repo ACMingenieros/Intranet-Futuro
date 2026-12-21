@@ -12,9 +12,11 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.function.Consumer;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.ss.util.CellRangeAddressList;
+import org.apache.poi.xssf.streaming.SXSSFWorkbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 /** Lectura de XLSX/CSV y escritura de libros XLSX. */
@@ -120,12 +122,22 @@ public final class Excel {
     /** Libro XLSX. Los textos se escriben como texto: nunca se interpretan como fórmulas. */
     public static final class Libro {
         private static final DateTimeFormatter FECHA_HORA = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-        private final XSSFWorkbook book = new XSSFWorkbook();
+        private final Workbook book;
         private final CellStyle header;
         private final CellStyle date;
         private final CellStyle text;
 
         public Libro() {
+            this(new XSSFWorkbook());
+        }
+
+        /** Para exportaciones: guarda las filas ya escritas en un archivo temporal, así no agota la memoria del servidor. */
+        public static Libro grande() {
+            return new Libro(new SXSSFWorkbook(new XSSFWorkbook(), 200, true));
+        }
+
+        private Libro(Workbook book) {
+            this.book = book;
             Font bold = book.createFont();
             bold.setBold(true);
             header = book.createCellStyle();
@@ -144,8 +156,26 @@ public final class Excel {
             return hoja(name, titles, rows.stream().map(r -> (List<Object>) new ArrayList<>(r.values())).toList());
         }
 
-        public Libro hoja(String name, List<String> titles, List<List<Object>> rows) {
+        /** Igual que la anterior, pero recibe las filas de a una mientras se leen de la base. */
+        public Libro hoja(String name, Consumer<Consumer<Map<String, Object>>> consulta) {
             Sheet sheet = book.createSheet(name);
+            int[] rows = {0, 0};
+            consulta.accept(values -> {
+                if (rows[0] == 0) {
+                    titulos(sheet, new ArrayList<>(values.keySet()));
+                    rows[1] = values.size();
+                }
+                Row row = sheet.createRow(++rows[0]);
+                int i = 0;
+                for (Object value : values.values()) escribir(row.createCell(i++), value);
+            });
+            if (rows[0] == 0) titulos(sheet, List.of("Sin registros"));
+            sheet.createFreezePane(0, 1);
+            if (rows[0] > 0) sheet.setAutoFilter(new CellRangeAddress(0, rows[0], 0, rows[1] - 1));
+            return this;
+        }
+
+        private void titulos(Sheet sheet, List<String> titles) {
             Row head = sheet.createRow(0);
             for (int i = 0; i < titles.size(); i++) {
                 Cell cell = head.createCell(i);
@@ -153,6 +183,11 @@ public final class Excel {
                 cell.setCellStyle(header);
                 sheet.setColumnWidth(i, Math.min(50, Math.max(12, titles.get(i).length() + 4)) * 256);
             }
+        }
+
+        public Libro hoja(String name, List<String> titles, List<List<Object>> rows) {
+            Sheet sheet = book.createSheet(name);
+            titulos(sheet, titles);
             int index = 1;
             for (List<Object> values : rows) {
                 Row row = sheet.createRow(index++);
@@ -180,11 +215,20 @@ public final class Excel {
         public Libro opciones(int sheet, int firstRow, int lastRow, int firstCol, int lastCol, String... values) {
             Sheet target = book.getSheetAt(sheet);
             DataValidationHelper helper = target.getDataValidationHelper();
-            DataValidation validation = helper.createValidation(helper.createExplicitListConstraint(values),
+            DataValidation validation = helper.createValidation(lista(helper, values),
                     new CellRangeAddressList(firstRow, lastRow, firstCol, lastCol));
             validation.setShowErrorBox(true);
             target.addValidationData(validation);
             return this;
+        }
+
+        /** Excel no admite más de 255 caracteres en una lista escrita a mano: si pasa, las opciones van en otra hoja. */
+        private DataValidationConstraint lista(DataValidationHelper helper, String... values) {
+            if (String.join(",", values).length() <= 255) return helper.createExplicitListConstraint(values);
+            Sheet options = book.createSheet("Opciones " + book.getNumberOfSheets());
+            options.setColumnWidth(0, 40 * 256);
+            for (int i = 0; i < values.length; i++) options.createRow(i).createCell(0).setCellValue(values[i]);
+            return helper.createFormulaListConstraint("'" + options.getSheetName() + "'!$A$1:$A$" + values.length);
         }
 
         private void escribir(Cell cell, Object value) {

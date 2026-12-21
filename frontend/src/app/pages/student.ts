@@ -69,7 +69,7 @@ type Tab = 'asistencia' | 'mataderos' | 'apoderados' | 'pagos';
           }
           @case ('mataderos') {
             <table><thead><tr><th>Fecha</th><th>Matadero</th><th>Marcadas</th><th>Nota</th></tr></thead><tbody>
-              @for (m of d.mataderos; track m.id) { <tr class="clickable-row" role="link" tabindex="0" (click)="openMatadero($event, m.id)" (keydown.enter)="openMatadero($event, m.id)"><td>{{ date(m.fecha) }}</td><td><a [routerLink]="['/mataderos', m.id]" (click)="$event.stopPropagation()">{{ m.titulo }}</a></td><td class="mono">{{ m.respuestas }}</td><td>{{ m.nota === null ? 'Al cerrar' : n(m.nota) + ' / ' + n(m.maximo) }}</td></tr> }
+              @for (m of d.mataderos; track m.id) { <tr class="clickable-row" (click)="openMatadero($event, m.id)"><td>{{ date(m.fecha) }}</td><td><a [routerLink]="['/mataderos', m.id]" (click)="$event.stopPropagation()">{{ m.titulo }}</a></td><td class="mono">{{ m.respuestas }}</td><td>{{ m.nota === null ? 'Al cerrar' : n(m.nota) + ' / ' + n(m.maximo) }}</td></tr> }
               @empty { <tr><td colspan="4" class="empty">Sin mataderos rendidos</td></tr> }
             </tbody></table>
           }

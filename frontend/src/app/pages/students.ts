@@ -37,7 +37,7 @@ const PAGE = 100;
       <thead><tr><th>Alumno</th><th>Documento</th><th>Aula</th><th>Condición</th><th>Carrera</th><th>Teléfono</th><th>Estado</th></tr></thead>
       <tbody>
         @for (s of filtered().slice(0, limit()); track s.id) {
-          <tr class="clickable-row student-row" role="link" tabindex="0" [attr.aria-label]="'Ver perfil de ' + s.apellidos + ', ' + s.nombres + ', DNI ' + s.dni" (click)="openStudent($event, s.id)" (keydown.enter)="openStudent($event, s.id)"><td><a [routerLink]="['/alumnos', s.id]" (click)="$event.stopPropagation()">{{ s.apellidos }}, {{ s.nombres }}</a></td><td>{{ s.dni }}</td><td>{{ s.aula }}</td><td>{{ s.condicion }}</td><td>{{ s.carrera ?? '—' }}</td><td>{{ s.telefono ?? '—' }}</td><td><app-status [value]="s.estado" /></td></tr>
+          <tr class="clickable-row student-row" (click)="openStudent($event, s.id)"><td><a [routerLink]="['/alumnos', s.id]" (click)="$event.stopPropagation()">{{ s.apellidos }}, {{ s.nombres }}</a></td><td>{{ s.dni }}</td><td>{{ s.aula }}</td><td>{{ s.condicion }}</td><td>{{ s.carrera ?? '—' }}</td><td>{{ s.telefono ?? '—' }}</td><td><app-status [value]="s.estado" /></td></tr>
         } @empty { <tr><td colspan="7" class="empty">{{ loading() ? 'Cargando…' : 'No hay estudiantes con esos filtros.' }}</td></tr> }
       </tbody>
     </table></div>

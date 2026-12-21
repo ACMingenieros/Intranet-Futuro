@@ -30,6 +30,7 @@ services:
       APP_ZONE: ${APP_ZONE:-America/Lima}
       TZ: ${APP_ZONE:-America/Lima}
       REFRESH_COOKIE_SECURE: ${REFRESH_COOKIE_SECURE:-false}
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:4200}
       SIGA_FOTOS_DIR: /datos/fotos
       SIGA_DEMO: ${SIGA_DEMO:-false}
     volumes:

@@ -34,7 +34,8 @@ public class ExportacionService {
                    s.condicion AS "Condición", a.nombre AS "Aula", s.telefono AS "Teléfono", s.estado AS "Estado",
                    s.fecha_alta AS "Fecha de alta", s.mensualidad AS "Mensualidad", s.dia_pago AS "Día de pago",
                    s.cobro_desde AS "Cobrar desde", s.retirado_en AS "Retirado el"
-              FROM alumno s JOIN aula a ON a.id = s.aula_id ORDER BY a.nombre, s.apellidos, s.nombres
+              FROM alumno s JOIN aula a ON a.id = s.aula_id
+             WHERE (:todas OR s.aula_id IN (:aulas)) ORDER BY a.nombre, s.apellidos, s.nombres
             """;
     private static final String APODERADOS = """
             SELECT f.dni AS "DNI", f.apellidos AS "Apellidos", f.nombres AS "Nombres", f.telefono AS "Teléfono",
@@ -103,36 +104,46 @@ public class ExportacionService {
             default -> throw ApiException.notFound("No existe esa exportación");
         };
         if (!user.puede(needed)) throw ApiException.forbidden("Tu usuario no puede exportar este módulo");
-        Excel.Libro book = new Excel.Libro();
+        Excel.Libro book = Excel.Libro.grande();
         var today = Db.p("hoy", reloj.hoy());
         switch (modulo) {
-            case "alumnos" -> book.hoja("Alumnos", db.list(ALUMNOS));
-            case "apoderados" -> book.hoja("Apoderados", db.list(APODERADOS));
+            case "alumnos" -> {
+                // Igual que en pantalla: solo sus aulas, y los montos solo para quien los puede ver.
+                boolean cobro = user.puede(Permiso.PAGOS_VER) || user.puede(Permiso.ALUMNOS_GESTIONAR);
+                book.hoja("Alumnos", fila -> db.cada(ALUMNOS,
+                        Db.p("todas", user.todasLasAulas(), "aulas", Db.ids(user.aulas())), row -> {
+                            if (!cobro) row.keySet().removeAll(List.of("Mensualidad", "Día de pago", "Cobrar desde"));
+                            fila.accept(row);
+                        }));
+            }
+            case "apoderados" -> book.hoja("Apoderados", fila -> db.cada(APODERADOS, Map.of(), fila));
             case "asistencia" -> {
                 LocalDate to = hasta == null ? reloj.hoy() : hasta;
                 LocalDate from = desde == null ? to.withDayOfMonth(1) : desde;
                 if (aulaId != null && !user.veAula(aulaId)) throw ApiException.forbidden("Esa aula no es tuya");
                 book.hoja("Resumen", resumen(from, to, aulaId));
-                book.hoja("Marcas", db.list(MARCAS, Db.p("todas", user.todasLasAulas() && aulaId == null,
-                        "aulas", Db.ids(aulaId != null ? List.of(aulaId) : user.aulas()), "desde", from, "hasta", to)));
+                var alcance = Db.p("todas", user.todasLasAulas() && aulaId == null,
+                        "aulas", Db.ids(aulaId != null ? List.of(aulaId) : user.aulas()), "desde", from, "hasta", to);
+                book.hoja("Marcas", fila -> db.cada(MARCAS, alcance, fila));
             }
             case "resultados" -> resultados(book, desde, hasta, aulaId);
             case "pagos" -> {
-                book.hoja("Cargos", db.list(CARGOS, today));
-                book.hoja("Pagos", db.list(PAGOS));
+                book.hoja("Cargos", fila -> db.cada(CARGOS, today, fila));
+                book.hoja("Pagos", fila -> db.cada(PAGOS, Map.of(), fila));
             }
-            case "bitacora" -> book.hoja("Bitácora", db.list(BITACORA));
+            case "bitacora" -> book.hoja("Bitácora", fila -> db.cada(BITACORA, Map.of(), fila));
             default -> todo(book, today);
         }
-        // El libro ya está armado: su hoja de bitácora no incluye esta misma exportación.
+        // El libro se termina antes de anotar: mientras una anotación está abierta, las demás esperan su turno.
+        byte[] contenido = book.bytes();
         bitacora.registrar("EXPORTAR", modulo.equals("todo") ? "sistema" : modulo, null,
                 modulo.equals("todo") ? "Exportó todos los datos del sistema" : "Exportó " + modulo);
-        return new Archivo("futuro-" + modulo + "-" + reloj.hoy() + ".xlsx", book.bytes());
+        return new Archivo("futuro-" + modulo + "-" + reloj.hoy() + ".xlsx", contenido);
     }
 
     private void todo(Excel.Libro book, Map<String, Object> today) {
-        book.hoja("Alumnos", db.list(ALUMNOS));
-        book.hoja("Apoderados", db.list(APODERADOS));
+        book.hoja("Alumnos", fila -> db.cada(ALUMNOS, Db.p("todas", true, "aulas", Db.ids(null)), fila));
+        book.hoja("Apoderados", fila -> db.cada(APODERADOS, Map.of(), fila));
         book.hoja("Ciclos", db.list("""
                 SELECT nombre AS "Ciclo", inicio AS "Inicio", fin AS "Fin", activo AS "Activo" FROM ciclo_academico ORDER BY inicio
                 """));
@@ -147,8 +158,9 @@ public class ExportacionService {
                          WHERE x.usuario_id = u.id) AS "Aulas asignadas"
                   FROM usuario u LEFT JOIN rol r ON r.id = u.rol_id WHERE u.tipo = 'PERSONAL' ORDER BY u.login
                 """));
-        book.hoja("Marcas", db.list(MARCAS, Db.p("todas", true, "aulas", Db.ids(null),
-                "desde", LocalDate.of(2000, 1, 1), "hasta", reloj.hoy().plusYears(1))));
+        var siempre = Db.p("todas", true, "aulas", Db.ids(null),
+                "desde", LocalDate.of(2000, 1, 1), "hasta", reloj.hoy().plusYears(1));
+        book.hoja("Marcas", fila -> db.cada(MARCAS, siempre, fila));
         book.hoja("Justificaciones", db.list("""
                 SELECT j.fecha AS "Fecha", s.dni AS "DNI", s.apellidos AS "Apellidos", s.nombres AS "Nombres",
                        j.motivo AS "Motivo", j.estado AS "Estado", c.nombre AS "Registrada por", r.nombre AS "Resuelta por"
@@ -164,15 +176,15 @@ public class ExportacionService {
                          WHERE x.matadero_id = m.id) AS "Aulas (vacío = todas)"
                   FROM matadero m LEFT JOIN usuario u ON u.id = m.creado_por ORDER BY m.fecha, m.creado_en
                 """));
-        book.hoja("Preguntas", db.list(PREGUNTAS));
-        book.hoja("Respuestas y notas", db.list(RESPUESTAS));
-        book.hoja("Cargos", db.list(CARGOS, today));
-        book.hoja("Pagos", db.list(PAGOS));
+        book.hoja("Preguntas", fila -> db.cada(PREGUNTAS, Map.of(), fila));
+        book.hoja("Respuestas y notas", fila -> db.cada(RESPUESTAS, Map.of(), fila));
+        book.hoja("Cargos", fila -> db.cada(CARGOS, today, fila));
+        book.hoja("Pagos", fila -> db.cada(PAGOS, Map.of(), fila));
         book.hoja("Ajustes", db.list("""
                 SELECT nombre_academia AS "Academia", mensualidad AS "Mensualidad", dia_pago AS "Día de pago",
                        dias_aviso AS "Días de aviso" FROM ajustes
                 """));
-        book.hoja("Bitácora", db.list(BITACORA));
+        book.hoja("Bitácora", fila -> db.cada(BITACORA, Map.of(), fila));
     }
 
     private List<Map<String, Object>> resumen(LocalDate from, LocalDate to, UUID aulaId) {

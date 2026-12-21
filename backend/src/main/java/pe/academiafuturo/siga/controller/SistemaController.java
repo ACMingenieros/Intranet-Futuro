@@ -40,8 +40,9 @@ public class SistemaController {
     public record Nombre(String nombre) {
     }
 
+    /** Cualquier cuenta del personal, salvo con el panel abierto; cada dato depende de sus permisos. */
     @GetMapping("/inicio")
-    @PreAuthorize("hasAuthority('AULAS_VER')")
+    @PreAuthorize("!hasAnyAuthority('PANEL_ACTIVO', 'PANEL_BLOQUEADO')")
     public Map<String, Object> inicio() {
         return sistema.inicio();
     }
@@ -79,7 +80,6 @@ public class SistemaController {
 
     /** El permiso depende del módulo; lo valida el servicio. */
     @GetMapping("/exportar/{modulo}")
-    @PreAuthorize("hasAuthority('AULAS_VER')")
     public ResponseEntity<byte[]> exportar(@PathVariable String modulo,
                                            @RequestParam(required = false) LocalDate desde,
                                            @RequestParam(required = false) LocalDate hasta,

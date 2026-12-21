@@ -34,7 +34,7 @@ import { Status } from '../shared/status';
       <thead><tr><th>Fecha</th><th>Matadero</th><th>Cursos</th><th>Aulas</th><th>Preguntas</th><th>Puntaje</th><th>Hojas</th><th>Estado</th></tr></thead>
       <tbody>
         @for (m of visibleRows(); track m.id) {
-          <tr class="clickable-row" role="link" tabindex="0" (click)="openMatadero($event, m.id)" (keydown.enter)="openMatadero($event, m.id)"><td>{{ date(m.fecha) }}</td><td><a [routerLink]="['/mataderos', m.id]" (click)="$event.stopPropagation()">{{ m.titulo }}</a></td><td>{{ m.cursos }}</td><td>{{ m.aulas ?? 'Todas' }}</td><td>{{ m.preguntas }}</td><td>{{ n(m.maximo) }}</td><td>{{ m.hojas }}</td><td><app-status [value]="m.estado" /></td></tr>
+          <tr class="clickable-row" (click)="openMatadero($event, m.id)"><td>{{ date(m.fecha) }}</td><td><a [routerLink]="['/mataderos', m.id]" (click)="$event.stopPropagation()">{{ m.titulo }}</a></td><td>{{ m.cursos }}</td><td>{{ m.aulas ?? 'Todas' }}</td><td>{{ m.preguntas }}</td><td>{{ n(m.maximo) }}</td><td>{{ m.hojas }}</td><td><app-status [value]="m.estado" /></td></tr>
         } @empty { <tr><td colspan="8" class="empty">{{ loading() ? 'Cargando…' : 'No hay mataderos para esos filtros.' }}</td></tr> }
       </tbody>
     </table></div></section>

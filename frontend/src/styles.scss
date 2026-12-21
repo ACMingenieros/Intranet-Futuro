@@ -201,8 +201,6 @@ legend { padding: 0 .35rem; font-size: .75rem; font-weight: 700; }
 .exam-import-preview td:last-child { min-width: 12rem; color: var(--muted); white-space: normal; }
 .exam-import-preview .form-actions { padding-bottom: 0; }
 .attendance-student { min-width: 13rem; padding: 0 !important; }
-.justification-student { position: relative; height: 3.25rem; }
-.justification-student .student-cell-link { position: absolute; inset: 0; }
 .student-cell-link { display: flex; flex-direction: column; justify-content: center; gap: .15rem; min-height: 3.25rem; padding: .55rem 1rem; color: var(--brand-dark); text-decoration: none !important; }
 .student-cell-link span { font-weight: 700; }
 .student-cell-link small { margin: 0; color: var(--muted); font-size: .75rem; }
@@ -243,7 +241,7 @@ td.empty { padding: 1.75rem; text-align: center; white-space: normal; }
 .up { color: #1f5c3c; font-weight: 600; }
 .down { color: #8a1c10; font-weight: 600; }
 .info-strip { padding: .75rem 1rem; margin-bottom: 1.25rem; color: #6a5227; background: #fff6e2; border: 1px solid #eedfbc; border-radius: .4rem; font-size: .8125rem; line-height: 1.6; }
-.info-strip .btn-link { min-height: 0; padding: 0 .15rem; text-decoration: underline; }
+.info-strip .btn-link { min-height: 0; padding: 0; border: 0; text-decoration: underline; }
 .facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem 1rem; margin: 0; }
 .facts dt { color: var(--muted); font-size: .72rem; }
 .facts dd { margin: .15rem 0 0; font-weight: 600; overflow-wrap: anywhere; }
@@ -619,7 +617,8 @@ table.sheet tr.unsaved td { background: #fff8e5; }
 .exit-card h2, .exit-card p { margin: 0; }
 
 @media (max-width: 800px) {
-  .user-name { display: none; }
+  /* Fuera de la vista, pero el lector de pantalla sigue diciendo de quién es la cuenta. */
+  .user-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .role-list div { grid-template-columns: 1fr; gap: .2rem; }
   .bell-panel { position: fixed; top: 4rem; right: 1rem; }
 }
@@ -636,14 +635,14 @@ table.sheet tr.unsaved td { background: #fff8e5; }
 @media (max-width: 700px) and (max-height: 600px) { .login-form { margin-top: .65rem; } }
 .btn-block + .hint { margin-top: .75rem; }
 p.padded { margin: 0; padding: .75rem 1.25rem 1.25rem; }
-td.row-actions { white-space: normal; min-width: 11rem; }
+td.row-actions { white-space: nowrap; }
 td.row-actions .btn { margin-block: .15rem; }
 .bell-panel li button > :last-child { white-space: nowrap; }
 @media (max-width: 700px) { table.sheet .sheet-room, table.sheet .sheet-index { display: none; } }
 table.compact th, table.compact td { padding-inline: .55rem; }
 table.compact td { white-space: normal; }
 table.compact td:nth-child(n+3):not(.row-actions) { white-space: nowrap; }
-table.compact td.row-actions { min-width: 12.5rem; }
+table.compact td.row-actions { min-width: 12.5rem; white-space: normal; }
 
 .student-form { display: grid; gap: 0; }
 .student-form-section { padding: .25rem 0 1.1rem; margin-bottom: .9rem; border-bottom: 1px solid var(--line); }
@@ -719,7 +718,7 @@ table.compact td.row-actions { min-width: 12.5rem; }
 .schedule-days { border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
 .schedule-day { display: flex; min-width: 0; min-height: 3.75rem; flex-direction: column; align-items: flex-start; gap: .25rem; padding: .4rem; color: var(--ink); background: var(--surface); border: 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); text-align: left; cursor: pointer; }
 .schedule-day:hover { background: #f8f5f2; }
-.schedule-day.outside { color: #92958f; background: #fafaf8; }
+.schedule-day.outside { color: #6b6f69; background: #fafaf8; }
 .schedule-day.selected { outline: 2px solid var(--brand); outline-offset: -2px; background: var(--brand-soft); }
 .schedule-day small { max-width: 100%; overflow: hidden; padding: .15rem .4rem; color: #285b3e; background: #e8f2e9; border-radius: 2rem; font-size: .68rem; text-overflow: ellipsis; white-space: nowrap; }
 .schedule-day.no-classes small { color: #775315; background: #f7efd9; }
@@ -809,3 +808,27 @@ table.compact td.row-actions { min-width: 12.5rem; }
   .mark-band h2 { font-size: 1.5rem; }
 }
 @media (max-height: 520px) { .mark-band { padding: .8rem 1rem; } .mark-photo, .mark-symbol { width: 3.5rem; height: 3.5rem; } .mark-content { padding: .75rem 1rem; } .mark-when strong { font-size: 1.8rem; } }
+
+/* Ajustes de lectura y espacio */
+:is(.hint, .info-strip) a:not(.btn) { color: var(--brand-dark); font-weight: 600; }
+.form-row + fieldset, fieldset + .field { margin-top: 1rem; }
+.surface.padded > .btn-block + .hint { margin-top: .75rem; }
+.surface.narrow-card > .field { max-width: none; }
+td.wrap-short { white-space: normal; min-width: 9rem; }
+.bell-panel li:not(.empty) > span { display: block; padding: .5rem .25rem; border-top: 1px solid #eef0eb; font-size: .82rem; line-height: 1.45; }
+@media (min-width: 801px) {
+  /* Los botones de cada fila quedan a la vista aunque la tabla se desplace. */
+  .table-wrap td.row-actions { position: sticky; right: 0; background: var(--surface); }
+}
+@media (max-width: 700px) {
+  .tabs { flex-wrap: nowrap; overflow-x: auto; }
+  .tabs button { flex: none; padding-inline: .8rem; }
+  table.compact td.row-actions { white-space: nowrap; }
+  .student-cell-link, .attendance-student { min-width: 11rem; }
+  /* En celular no cabe el texto: queda la franja de color que explica la leyenda. */
+  .schedule-day small { width: 100%; height: .4rem; padding: 0; font-size: 0; }
+  .schedule-day.has-classes small { background: #8fc39f; }
+  .schedule-day.no-classes small { background: #e3bf62; }
+  .schedule-legend i { background: #8fc39f; }
+  .schedule-legend .legend-off { background: #e3bf62; }
+}

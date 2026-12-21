@@ -45,7 +45,7 @@ import { Status } from '../shared/status';
         <tbody>
           @for (r of pageRows(dayRows()); track r.alumnoId) {
             <tr>
-              <td class="attendance-student"><a class="student-cell-link" [routerLink]="['/alumnos', r.alumnoId]" [attr.aria-label]="'Ver perfil de ' + r.apellidos + ', ' + r.nombres + ', DNI ' + r.dni"><span>{{ r.apellidos }}, {{ r.nombres }}</span><small>{{ r.dni }}</small></a></td><td>{{ r.aula }}</td>
+              <td class="attendance-student"><a class="student-cell-link" [routerLink]="['/alumnos', r.alumnoId]"><span>{{ r.apellidos }}, {{ r.nombres }}</span><small>{{ r.dni }}</small></a></td><td>{{ r.aula }}</td>
               <td>{{ r.hora ?? '—' }}@if (r.origen === 'MANUAL') { <small class="block">corregida a mano</small> }</td>
               <td><span class="attendance-status"><app-status [value]="r.estado" />@if (r.justificacion === 'PENDIENTE') {
                 <span class="pending-note"><button type="button" class="pending-info" aria-label="Justificación pendiente de aprobación" [attr.aria-describedby]="'pending-' + r.alumnoId" title="Justificación pendiente de aprobación">
@@ -65,7 +65,7 @@ import { Status } from '../shared/status';
         <thead><tr><th>Alumno</th><th>Aula</th><th>Asistidos</th><th>Tardanzas</th><th>Faltas</th><th>Justificadas</th></tr></thead>
         <tbody>
           @for (r of pageRows(summaryRows()); track r.alumnoId) {
-            <tr><td class="attendance-student"><a class="student-cell-link" [routerLink]="['/alumnos', r.alumnoId]" [attr.aria-label]="'Ver perfil de ' + r.apellidos + ', ' + r.nombres + ', DNI ' + r.dni"><span>{{ r.apellidos }}, {{ r.nombres }}</span><small>{{ r.dni }}</small></a></td><td>{{ r.aula }}</td><td>{{ r.asistencias }}</td><td>{{ r.tardanzas }}</td><td [class.down]="r.faltas">{{ r.faltas }}</td><td>{{ r.justificadas }}</td></tr>
+            <tr><td class="attendance-student"><a class="student-cell-link" [routerLink]="['/alumnos', r.alumnoId]"><span>{{ r.apellidos }}, {{ r.nombres }}</span><small>{{ r.dni }}</small></a></td><td>{{ r.aula }}</td><td>{{ r.asistencias }}</td><td>{{ r.tardanzas }}</td><td [class.down]="r.faltas">{{ r.faltas }}</td><td>{{ r.justificadas }}</td></tr>
           } @empty { <tr><td colspan="6" class="empty">{{ loading() ? 'Cargando…' : 'Sin registros para esos filtros.' }}</td></tr> }
         </tbody>
       </table></div></section>

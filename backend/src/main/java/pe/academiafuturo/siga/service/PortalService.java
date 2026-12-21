@@ -45,7 +45,7 @@ public class PortalService {
 
     /** Notas de mataderos cerrados del periodo, con el puesto de cada alumno en cada matadero. */
     private static final String NOTAS = """
-            WITH m AS (
+            WITH m AS MATERIALIZED (
                 SELECT m.id, m.fecha, m.titulo, (SELECT sum(q.puntos) FROM pregunta q WHERE q.matadero_id = m.id) AS maximo
                   FROM matadero m
                  WHERE m.estado = 'CERRADO'
