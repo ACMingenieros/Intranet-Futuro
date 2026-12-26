@@ -17,7 +17,7 @@ import { Ui } from '../core/ui';
       <section class="surface padded narrow-card">
         <h2>Exportar todos los datos</h2>
         <p>Un solo Excel con alumnos, apoderados, aulas, usuarios (sin contraseñas), asistencia, mataderos, respuestas, notas, cuotas, pagos y registro de actividad.</p>
-        <p class="hint">Contiene datos personales: guárdalo en un lugar seguro. No reemplaza a la copia de respaldo de la base de datos (respaldar.bat).</p>
+        <p class="hint">Contiene datos personales: guárdalo en un lugar seguro. No reemplaza a la copia de respaldo de la base de datos (ver README, sección Respaldos).</p>
         <button type="button" class="btn btn-primary" [disabled]="busy()" (click)="exportAll()">Descargar Excel</button>
       </section>
     }

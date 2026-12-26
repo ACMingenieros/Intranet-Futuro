@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pe.academiafuturo.siga.common.*;
 import pe.academiafuturo.siga.security.Actual;
+import pe.academiafuturo.siga.security.Claves;
 import pe.academiafuturo.siga.security.Permiso;
 import pe.academiafuturo.siga.security.UsuarioActual;
 
@@ -17,12 +18,14 @@ public class AlumnoService {
     private final Reloj reloj;
     private final Auditoria bitacora;
     private final CuentaAlumnoService cuentas;
+    private final Claves claves;
 
-    public AlumnoService(Db db, Reloj reloj, Auditoria bitacora, CuentaAlumnoService cuentas) {
+    public AlumnoService(Db db, Reloj reloj, Auditoria bitacora, CuentaAlumnoService cuentas, Claves claves) {
         this.db = db;
         this.reloj = reloj;
         this.bitacora = bitacora;
         this.cuentas = cuentas;
+        this.claves = claves;
     }
 
     /** tipoDocumento vacío = DNI. */
@@ -55,6 +58,11 @@ public class AlumnoService {
             row.remove("diaPago");
             row.remove("cobroDesde");
         }
+    }
+
+    /** Quien no tiene «todas las aulas» solo cambia alumnos de las suyas; antes esto se revisaba solo al leer. */
+    static void exigirAula(Object aulaId) {
+        if (!Actual.usuario().veAula((UUID) aulaId)) throw ApiException.forbidden("Ese alumno no es de tus aulas");
     }
 
     public Map<String, Object> ficha(UUID id) {
@@ -103,17 +111,21 @@ public class AlumnoService {
     @Transactional
     public CuentaAlumnoService.Acceso crear(Datos d) {
         Datos x = validar(d);
+        if (!Actual.usuario().veAula(x.aulaId())) throw ApiException.forbidden("Esa aula no está asignada a tu usuario");
         if (idPorDni(x.dni()).isPresent()) throw ApiException.conflict("Ya existe un alumno con el documento " + x.dni());
         UUID id = UUID.randomUUID();
+        String hash = claves.cifrarDocumento(x.dni());
         insertar(id, x);
         bitacora.registrar("CREAR", "alumno", id, "Registró al alumno " + nombre(x), null, foto(id));
-        return cuentas.generar(id);
+        return cuentas.generar(id, hash);
     }
 
     @Transactional
     public void editar(UUID id, Datos d) {
         Map<String, Object> before = foto(id);
+        exigirAula(before.get("aula_id"));
         Datos x = validar(d);
+        if (!Actual.usuario().veAula(x.aulaId())) throw ApiException.forbidden("Esa aula no está asignada a tu usuario");
         if (idPorDni(x.dni()).filter(other -> !other.equals(id)).isPresent())
             throw ApiException.conflict("Otro alumno ya tiene el documento " + x.dni());
         actualizar(id, x, before);
@@ -123,6 +135,7 @@ public class AlumnoService {
     @Transactional
     public void eliminar(UUID id) {
         Map<String, Object> before = foto(id);
+        exigirAula(before.get("aula_id"));
         if (db.count("""
                 SELECT (SELECT count(*) FROM marca WHERE alumno_id = :id) + (SELECT count(*) FROM hoja_respuesta WHERE alumno_id = :id)
                      + (SELECT count(*) FROM justificacion WHERE alumno_id = :id)
@@ -172,7 +185,7 @@ public class AlumnoService {
         if (d.diaPago() != null && (d.diaPago() < 1 || d.diaPago() > 31)) throw ApiException.bad("El día de pago va de 1 a 31");
         LocalDate alta = d.fechaAlta() == null ? reloj.hoy() : d.fechaAlta();
         if (alta.isAfter(reloj.hoy().plusYears(1)) || alta.getYear() < 2000) throw ApiException.bad("La fecha de alta no es válida");
-        if (d.cobroDesde() != null && d.cobroDesde().getYear() < 2000) throw ApiException.bad("La fecha de inicio de cobro no es válida");
+        if (d.cobroDesde() != null) reloj.razonable(d.cobroDesde(), "La fecha de inicio de cobro no es válida");
         return new Datos(documento.tipo(), documento.numero(), nombres, apellidos, carrera, condicion, d.aulaId(), telefono,
                 estado, alta, d.mensualidad(), d.diaPago(), d.cobroDesde());
     }
@@ -191,9 +204,9 @@ public class AlumnoService {
     }
 
     /** Para la importación: alta del alumno con su acceso al portal. */
-    CuentaAlumnoService.Acceso insertarConAcceso(UUID id, Datos x) {
+    CuentaAlumnoService.Acceso insertarConAcceso(UUID id, Datos x, String hash) {
         insertar(id, x);
-        return cuentas.generar(id);
+        return cuentas.generar(id, hash);
     }
 
     void actualizar(UUID id, Datos x, Map<String, Object> before) {

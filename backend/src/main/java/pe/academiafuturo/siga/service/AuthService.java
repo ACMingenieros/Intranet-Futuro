@@ -49,7 +49,7 @@ public class AuthService {
         String name = login == null ? "" : login.trim().toLowerCase();
         // El bloqueo va por usuario: detrás de nginx todas las conexiones llegan con la misma IP.
         String key = "login|" + name;
-        intentos.verificar(key);
+        intentos.reservar(key);
         Map<String, Object> user = db.one(
                 """
                 SELECT u.id, u.login, coalesce(r.nombre, 'Alumno') AS rol, u.activo, u.password_hash AS hash
@@ -59,7 +59,6 @@ public class AuthService {
         // Se compara siempre contra un hash para no revelar qué usuarios existen.
         boolean ok = claves.coincide(clave, user == null ? hashSenuelo : (String) user.get("hash"));
         if (!ok || user == null || !(Boolean) user.get("activo")) {
-            intentos.fallo(key);
             bitacora.registrarComo(null, name.isEmpty() ? "(vacío)" : name, null, "LOGIN_FALLIDO", "sesion", null,
                     "Intento de ingreso rechazado");
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Usuario o contraseña incorrectos");
@@ -138,6 +137,7 @@ public class AuthService {
         out.put("permisos", user.permisos().stream().map(Enum::name).sorted().toList());
         out.put("debeCambiarClave", user.debeCambiarClave());
         out.put("enPanel", user.enPanel());
+        out.put("panelBloqueado", user.enPanel() && user.panelBloqueado());
         out.put("aulas", aulas);
         out.put("panelAulas", List.copyOf(user.panelAulas()));
         out.put("academia", academy.get("nombre"));
@@ -149,17 +149,14 @@ public class AuthService {
         UsuarioActual user = Actual.usuario();
         if (user.enPanel()) throw ApiException.forbidden("Sal del panel de marcado para cambiar la contraseña");
         String key = "clave|" + user.id();
-        intentos.verificar(key);
+        intentos.reservar(key);
         String hash = (String) db.require("SELECT password_hash AS hash FROM usuario WHERE id = :id",
                 Db.p("id", user.id()), "Usuario no encontrado").get("hash");
-        if (!claves.coincide(actual, hash)) {
-            intentos.fallo(key);
-            throw ApiException.bad("La contraseña actual no es correcta");
-        }
+        if (!claves.coincide(actual, hash)) throw ApiException.bad("La contraseña actual no es correcta");
+        intentos.exito(key);
         if (actual.equals(nueva)) throw ApiException.bad("La contraseña nueva debe ser distinta de la actual");
         if (nueva != null && nueva.trim().equalsIgnoreCase(user.login()))
             throw ApiException.bad("La contraseña no puede ser igual a tu usuario ni a tu documento");
-        intentos.exito(key);
         db.run("UPDATE usuario SET password_hash = :hash, debe_cambiar_clave = FALSE WHERE id = :id",
                 Db.p("hash", claves.cifrar(nueva), "id", user.id()));
         db.run("UPDATE sesion_renovacion SET revocado_en = now() WHERE usuario_id = :id AND id <> :sid AND revocado_en IS NULL",

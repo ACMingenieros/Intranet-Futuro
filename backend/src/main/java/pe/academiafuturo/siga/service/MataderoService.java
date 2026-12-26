@@ -187,6 +187,7 @@ public class MataderoService {
     @Transactional
     public UUID guardar(UUID id, Datos d) {
         if (d.fecha() == null) throw ApiException.bad("Indica la fecha del matadero");
+        reloj.razonable(d.fecha(), "La fecha del matadero no es válida");
         List<Pregunta> questions = d.preguntas() == null ? List.of() : d.preguntas();
         if (questions.isEmpty()) throw ApiException.bad("Agrega al menos una pregunta");
         if (questions.size() > MAX_PREGUNTAS) throw ApiException.bad("El máximo es de " + MAX_PREGUNTAS + " preguntas");
@@ -438,23 +439,27 @@ public class MataderoService {
             String identifier = celda(raw, 0);
             List<String> errors = new ArrayList<>();
             Map<String, Object> student = null;
-            String digits = identifier.replaceAll("\\s", "");
+            String documento = identifier.replaceAll("\\s", "").toUpperCase(Locale.ROOT);
+            student = byDni.get(documento);
             if (identifier.isEmpty()) {
                 errors.add("Falta el DNI o nombre");
-            } else if (digits.matches("\\d+")) {
-                // Excel quita los ceros iniciales cuando la celda es numérica.
-                if (digits.length() < 6 || digits.length() > 8) errors.add("El DNI debe tener 8 dígitos");
-                else {
-                    digits = "0".repeat(8 - digits.length()) + digits;
-                    student = byDni.get(digits);
-                    if (student == null) errors.add("No hay un alumno con ese DNI");
-                    identifier = digits;
-                }
-            } else {
+            } else if (documento.matches("\\d+")) {
+                // Excel quita los ceros iniciales cuando la celda es numérica (DNI de 8 cifras, CE de 9).
+                Set<Map<String, Object>> posibles = Collections.newSetFromMap(new IdentityHashMap<>());
+                if (student != null) posibles.add(student);
+                if (documento.length() < 8 || student == null)
+                    for (int cifras = 8; cifras <= 9; cifras++)
+                        if (documento.length() >= 6 && documento.length() < cifras && byDni.containsKey("0".repeat(cifras - documento.length()) + documento))
+                            posibles.add(byDni.get("0".repeat(cifras - documento.length()) + documento));
+                student = posibles.size() == 1 ? posibles.iterator().next() : null;
+                if (posibles.size() > 1) errors.add("Varios alumnos tienen un documento parecido; escribe todos sus dígitos, con los ceros");
+                else if (student == null) errors.add(documento.length() < 6 ? "El documento está incompleto" : "No hay un alumno con ese documento");
+                identifier = student == null ? documento : (String) student.get("dni");
+            } else if (student == null) {
                 List<Map<String, Object>> matches = byName.getOrDefault(Texto.clave(identifier), List.of());
                 if (matches.size() == 1) student = matches.getFirst();
-                else if (matches.isEmpty()) errors.add("No se encontró ese nombre completo; usa el DNI");
-                else errors.add("Hay " + matches.size() + " alumnos con ese nombre; usa el DNI");
+                else if (matches.isEmpty()) errors.add("No se encontró ese nombre completo; usa el documento");
+                else errors.add("Hay " + matches.size() + " alumnos con ese nombre; usa el documento");
             }
             if (student != null) {
                 if (!user.veAula((UUID) student.get("aulaId"))) {

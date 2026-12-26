@@ -34,20 +34,37 @@ public class PanelService {
     public record Marcado(String resultado, UUID alumnoId, String nombre, String estado, String fecha, String hora, String aula) {
     }
 
-    /** Abrir el panel exige la contraseña del auxiliar: una sesión desatendida no basta. */
+    /**
+     * Abrir el panel exige la contraseña del auxiliar: una sesión desatendida no basta.
+     * Con el panel bloqueado por falta de uso reabre las mismas aulas, sin importar cuáles se pidan.
+     */
     @Transactional
     public void abrir(List<UUID> aulaIds, String clave) {
         UsuarioActual user = Actual.usuario();
-        Set<UUID> chosen = new LinkedHashSet<>(aulaIds == null ? List.<UUID>of() : aulaIds);
+        if (!user.concedidos().contains(Permiso.PANEL)) throw ApiException.forbidden("Tu usuario ya no puede abrir el panel. Ciérralo con tu contraseña.");
+        Set<UUID> chosen = new LinkedHashSet<>(user.enPanel() ? user.panelAulas() : aulaIds == null ? List.<UUID>of() : aulaIds);
+        if (user.enPanel()) chosen.retainAll(user.aulas());
         if (chosen.isEmpty()) throw ApiException.bad("Elige al menos un aula");
         if (!user.aulas().containsAll(chosen)) throw ApiException.forbidden("Solo puedes abrir aulas asignadas a tu usuario");
         if (db.count("SELECT count(*) FROM aula WHERE id IN (:aulas) AND hay_clase(id,:hoy)",
                 Db.p("aulas", Db.ids(chosen), "hoy", reloj.hoy())) == 0)
-            throw ApiException.conflict("No hay clases programadas hoy en las aulas seleccionadas; no se puede abrir el registro.");
+            throw ApiException.conflict("Hoy no hay clases programadas en las aulas elegidas, así que el panel no puede abrirse. Pide a la oficina que revise el Calendario de clases.");
         verificarClave(user, clave);
         db.run("UPDATE sesion_renovacion SET panel_aulas = :aulas, panel_ultimo = now() WHERE id = :id",
                 Db.p("aulas", chosen.stream().map(UUID::toString).collect(Collectors.joining(",")), "id", user.sesionId()));
         bitacora.registrar("PANEL_ABRIR", "panel", user.sesionId(), "Abrió el panel de marcado: " + nombres(chosen));
+    }
+
+    /** Aulas del auxiliar con su clase de hoy, para elegir cuáles abrir en el panel. */
+    public List<Map<String, Object>> aulasHoy() {
+        UsuarioActual user = Actual.usuario();
+        return db.list("""
+                SELECT a.id, a.nombre, hay_clase(a.id, :hoy) AS "hayClase",
+                       (SELECT string_agg(to_char(h.hora_inicio, 'HH24:MI') || '–' || to_char(h.hora_fin, 'HH24:MI'), ', ' ORDER BY h.hora_inicio)
+                          FROM calendario_clase h WHERE h.aula_id = a.id AND h.dia_semana = :dia AND :hoy BETWEEN h.fecha_inicio AND h.fecha_fin) AS horario,
+                       EXISTS (SELECT 1 FROM calendario_sin_clase x WHERE x.aula_id = a.id AND x.fecha = :hoy) AS "sinClases"
+                  FROM aula a WHERE a.id IN (:aulas) ORDER BY a.nombre
+                """, Db.p("hoy", reloj.hoy(), "dia", reloj.hoy().getDayOfWeek().getValue(), "aulas", Db.ids(user.aulas())));
     }
 
     @Transactional
@@ -135,13 +152,10 @@ public class PanelService {
 
     private void verificarClave(UsuarioActual user, String clave) {
         String key = "panel|" + user.sesionId();
-        intentos.verificar(key);
+        intentos.reservar(key);
         String hash = (String) db.require("SELECT password_hash AS hash FROM usuario WHERE id = :id",
                 Db.p("id", user.id()), "Usuario no encontrado").get("hash");
-        if (!claves.coincide(clave, hash)) {
-            intentos.fallo(key);
-            throw ApiException.bad("Contraseña incorrecta");
-        }
+        if (!claves.coincide(clave, hash)) throw ApiException.bad("Contraseña incorrecta");
         intentos.exito(key);
     }
 

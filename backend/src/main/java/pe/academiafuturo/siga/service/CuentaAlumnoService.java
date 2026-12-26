@@ -6,7 +6,9 @@ import org.springframework.transaction.annotation.Transactional;
 import pe.academiafuturo.siga.common.ApiException;
 import pe.academiafuturo.siga.common.Auditoria;
 import pe.academiafuturo.siga.common.Db;
+import pe.academiafuturo.siga.security.Actual;
 import pe.academiafuturo.siga.security.Claves;
+import pe.academiafuturo.siga.security.UsuarioActual;
 
 /**
  * Cuenta del portal del alumno: usuario y contraseña inicial = su número de documento. No se le obliga a
@@ -41,13 +43,23 @@ public class CuentaAlumnoService {
     /** Crea la cuenta, o devuelve su contraseña al documento si ya existe (y cierra sus sesiones). */
     @Transactional
     public Acceso generar(UUID alumnoId) {
+        Map<String, Object> s = db.require("SELECT dni, aula_id AS aula FROM alumno WHERE id = :id",
+                Db.p("id", alumnoId), "Alumno no encontrado");
+        if (!Actual.usuario().veAula((UUID) s.get("aula"))) throw ApiException.forbidden("Ese alumno no es de tus aulas");
+        return generar(alumnoId, claves.cifrarDocumento((String) s.get("dni")));
+    }
+
+    /**
+     * Con la contraseña ya cifrada. Cifrar es lento a propósito y la bitácora atiende a uno por vez: se cifra
+     * antes de la primera anotación para no tener esperando a todo el sistema.
+     */
+    Acceso generar(UUID alumnoId, String hash) {
         Map<String, Object> s = db.require("SELECT dni, nombres, apellidos FROM alumno WHERE id = :id",
                 Db.p("id", alumnoId), "Alumno no encontrado");
         String nombre = s.get("nombres") + " " + s.get("apellidos");
         String documento = (String) s.get("dni");
         String login = login(documento);
         libre(login, alumnoId);
-        String hash = claves.cifrarDocumento(documento);
         Optional<UUID> cuenta = db.one("SELECT id FROM usuario WHERE alumno_id = :a", Db.p("a", alumnoId))
                 .map(r -> (UUID) r.get("id"));
         if (cuenta.isPresent()) {
@@ -70,16 +82,18 @@ public class CuentaAlumnoService {
         return new Acceso(alumnoId, (String) s.get("apellidos") + ", " + s.get("nombres"), login);
     }
 
-    /** Crea la cuenta de los alumnos no retirados que aún no tienen (por ejemplo, los registrados antes del portal). */
+    /** Crea la cuenta de los alumnos no retirados de sus aulas que aún no tienen (por ejemplo, los registrados antes del portal). */
     @Transactional
     public List<Acceso> generarFaltantes() {
+        UsuarioActual user = Actual.usuario();
         List<Acceso> out = new ArrayList<>();
-        for (Map<String, Object> r : db.list("""
-                SELECT s.id FROM alumno s WHERE s.estado <> 'RETIRADA'
+        var faltan = db.list("""
+                SELECT s.id, s.dni FROM alumno s WHERE s.estado <> 'RETIRADA' AND (:todas OR s.aula_id IN (:aulas))
                    AND NOT EXISTS (SELECT 1 FROM usuario u WHERE u.alumno_id = s.id)
                  ORDER BY s.apellidos, s.nombres
-                """))
-            out.add(generar((UUID) r.get("id")));
+                """, Db.p("todas", user.todasLasAulas(), "aulas", Db.ids(user.aulas())));
+        Map<String, String> hashes = claves.cifrarDocumentos(faltan.stream().map(r -> (String) r.get("dni")).toList());
+        for (Map<String, Object> r : faltan) out.add(generar((UUID) r.get("id"), hashes.get((String) r.get("dni"))));
         return out;
     }
 

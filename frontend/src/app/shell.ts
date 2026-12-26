@@ -1,4 +1,4 @@
-import { Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
+import { Component, computed, DestroyRef, effect, HostListener, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
@@ -20,7 +20,7 @@ const MENU: Item[] = [
   { path: '/marcar', label: 'Marcar asistencia', icon: 'id', permission: 'PANEL', group: 'Asistencia' },
   { path: '/asistencia', label: 'Registro', icon: 'check', permission: 'ASISTENCIA_VER', group: 'Asistencia' },
   { path: '/justificaciones', label: 'Justificaciones', icon: 'file', permission: 'ASISTENCIA_VER', group: 'Asistencia' },
-  { path: '/horarios', label: 'Horarios', icon: 'calendar', permission: 'AULAS_VER', group: 'Académico' },
+  { path: '/horarios', label: 'Calendario de clases', icon: 'calendar', permission: 'AULAS_VER', group: 'Académico' },
   { path: '/mataderos', label: 'Mataderos', icon: 'target', permission: 'MATADERO_VER', group: 'Académico' },
   { path: '/resultados', label: 'Resultados', icon: 'chart', permission: 'MATADERO_VER', group: 'Académico' },
   { path: '/alumnos', label: 'Estudiantes', icon: 'users', permission: 'ALUMNOS_VER', group: 'Académico' },
@@ -80,7 +80,7 @@ const MENU: Item[] = [
                   <div class="popover bell-panel">
                     <h3>Avisos</h3>
                     <ul>
-                      @for (x of visibles(); track $index) { <li><span>{{ x.texto }}</span></li> }
+                      @for (x of visibles(); track $index) { <li>@if (x.tipo.startsWith('CALENDARIO')) { <button type="button" (click)="open.set(''); router.navigateByUrl('/horarios')"><span>{{ x.texto }}</span></button> } @else { <span>{{ x.texto }}</span> }</li> }
                       @empty { <li class="empty">Sin avisos pendientes.</li> }
                     </ul>
                     @if (notices(); as n) {
@@ -163,6 +163,9 @@ export class Shell {
       untracked(() => void this.loadNotices());
     });
   }
+
+  @HostListener('document:keydown.escape')
+  closePopover(): void { this.open.set(''); }
 
   isActive(path: string): boolean {
     const url = this.url().split('?')[0];

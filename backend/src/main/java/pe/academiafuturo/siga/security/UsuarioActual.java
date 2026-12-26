@@ -10,7 +10,7 @@ import java.util.UUID;
  */
 public record UsuarioActual(UUID id, String login, String nombre, String rol, boolean superadmin, UUID alumnoId,
                             UUID sesionId, boolean debeCambiarClave, Set<UUID> aulas, Set<UUID> panelAulas,
-                            Set<Permiso> concedidos) {
+                            boolean panelBloqueado, Set<Permiso> concedidos) {
 
     public boolean esAlumno() {
         return alumnoId != null;
@@ -23,7 +23,7 @@ public record UsuarioActual(UUID id, String login, String nombre, String rol, bo
     public Set<Permiso> permisos() {
         if (debeCambiarClave) return Set.of();
         if (esAlumno()) return EnumSet.of(Permiso.PORTAL_ALUMNO);
-        if (enPanel()) return EnumSet.of(Permiso.PANEL_ACTIVO);
+        if (enPanel()) return EnumSet.of(panelBloqueado ? Permiso.PANEL_BLOQUEADO : Permiso.PANEL_ACTIVO);
         return concedidos;
     }
 

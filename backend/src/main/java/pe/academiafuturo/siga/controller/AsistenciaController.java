@@ -39,9 +39,15 @@ public class AsistenciaController {
 
     @PostMapping("/panel/abrir")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @PreAuthorize("hasAuthority('PANEL')")
+    @PreAuthorize("hasAnyAuthority('PANEL', 'PANEL_BLOQUEADO')")
     public void abrir(@RequestBody Abrir body) {
         panel.abrir(body.aulaIds(), body.clave());
+    }
+
+    @GetMapping("/panel/aulas")
+    @PreAuthorize("hasAuthority('PANEL')")
+    public List<Map<String, Object>> aulasPanel() {
+        return panel.aulasHoy();
     }
 
     @GetMapping("/panel/estado")
@@ -65,7 +71,7 @@ public class AsistenciaController {
 
     @PostMapping("/panel/salir")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @PreAuthorize("hasAuthority('PANEL_ACTIVO')")
+    @PreAuthorize("hasAnyAuthority('PANEL_ACTIVO', 'PANEL_BLOQUEADO')")
     public void salir(@RequestBody Salir body) {
         panel.salir(body.clave());
     }

@@ -8,6 +8,8 @@ import java.util.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pe.academiafuturo.siga.common.*;
+import pe.academiafuturo.siga.security.Actual;
+import pe.academiafuturo.siga.security.Claves;
 
 /** Carga masiva de alumnos: primero se revisa; solo se guarda si no queda ningún error. */
 @Service
@@ -15,11 +17,13 @@ public class ImportacionAlumnoService {
     private final Db db;
     private final AlumnoService alumnos;
     private final Auditoria bitacora;
+    private final Claves claves;
 
-    public ImportacionAlumnoService(Db db, AlumnoService alumnos, Auditoria bitacora) {
+    public ImportacionAlumnoService(Db db, AlumnoService alumnos, Auditoria bitacora, Claves claves) {
         this.db = db;
         this.alumnos = alumnos;
         this.bitacora = bitacora;
+        this.claves = claves;
     }
 
     private static final Map<String, String> COLUMNAS = Map.ofEntries(
@@ -77,11 +81,13 @@ public class ImportacionAlumnoService {
                 if (times.getOrDefault(dni, 0) > 1) throw ApiException.bad("El DNI está repetido en el archivo");
                 UUID id = alumnos.idPorDni(dni).orElse(null);
                 Map<String, Object> before = id == null ? null : alumnos.foto(id);
+                if (before != null) AlumnoService.exigirAula(before.get("aula_id"));
                 String roomName = cell(raw, index, "aula");
                 UUID room = before == null ? null : (UUID) before.get("aula_id");
                 if (!roomName.isEmpty()) {
                     room = rooms.get(Texto.clave(roomName));
                     if (room == null) throw ApiException.bad("No existe el aula «" + roomName + "»");
+                    if (!Actual.usuario().veAula(room)) throw ApiException.bad("El aula «" + roomName + "» no está asignada a tu usuario");
                 }
                 var data = new AlumnoService.Datos(text(raw, index, "tipo", before, "tipo_documento"), dni,
                         text(raw, index, "nombres", before, "nombres"),
@@ -113,10 +119,13 @@ public class ImportacionAlumnoService {
         List<CuentaAlumnoService.Acceso> accesos = new ArrayList<>();
         if (confirm) {
             if (errors > 0) throw ApiException.bad("Corrige las " + errors + " filas con error antes de importar");
+            // Todo el cifrado va antes de la primera anotación en la bitácora (ver CuentaAlumnoService.generar).
+            Map<String, String> hashes = claves.cifrarDocumentos(
+                    pending.stream().filter(item -> item.id() == null).map(item -> item.data().dni()).toList());
             for (Pending item : pending) {
                 if (item.id() == null) {
                     UUID id = UUID.randomUUID();
-                    accesos.add(alumnos.insertarConAcceso(id, item.data()));
+                    accesos.add(alumnos.insertarConAcceso(id, item.data(), hashes.get(item.data().dni())));
                     bitacora.registrar("IMPORTAR", "alumno", id, "Registró por importación al alumno DNI " + item.data().dni(),
                             null, alumnos.foto(id));
                     created++;

@@ -3,7 +3,10 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Api, errorText } from '../core/api';
 import { Auth } from '../core/auth';
-import { fecha, matches, today } from '../core/format';
+import { addDays, fecha, matches, today } from '../core/format';
+
+/** Abre con los últimos 30 días: así las pendientes de días anteriores no quedan ocultas. */
+const DEFAULT_FROM = () => addDays(today(), -30);
 import { Justification, Student } from '../core/models';
 import { Ui } from '../core/ui';
 import { Modal } from '../shared/modal';
@@ -32,7 +35,7 @@ import { Status } from '../shared/status';
       <thead><tr><th>Fecha</th><th>Alumno</th><th>Motivo</th><th>Registrada por</th><th>Estado</th><th></th></tr></thead>
       <tbody>
         @for (j of pageRows(); track j.id) {
-          <tr><td>{{ date(j.fecha) }}</td><td class="attendance-student justification-student"><a class="student-cell-link" [routerLink]="['/alumnos', j.alumnoId]" [attr.aria-label]="'Ver perfil de ' + j.apellidos + ', ' + j.nombres + ', DNI ' + j.dni"><span>{{ j.apellidos }}, {{ j.nombres }}</span><small>{{ j.aula }}</small></a></td><td class="wrap">{{ j.motivo }}</td><td>{{ j.creadoPor ?? '—' }}</td>
+          <tr><td>{{ date(j.fecha) }}</td><td class="attendance-student justification-student"><a class="student-cell-link" [routerLink]="['/alumnos', j.alumnoId]"><span>{{ j.apellidos }}, {{ j.nombres }}</span><small>{{ j.aula }}</small></a></td><td class="wrap">{{ j.motivo }}</td><td>{{ j.creadoPor ?? '—' }}</td>
             <td><app-status [value]="j.estado" /></td>
             <td class="row-actions">@if (j.estado === 'PENDIENTE' && auth.can('JUSTIFICACION_RESOLVER')) { <button type="button" class="btn btn-primary" (click)="openReview(j, true)">Aprobar</button><button type="button" class="btn" (click)="openReview(j, false)">Rechazar</button> }</td></tr>
         } @empty { <tr><td colspan="6" class="empty">No hay justificaciones para esos filtros.</td></tr> }
@@ -70,7 +73,7 @@ import { Status } from '../shared/status';
         <div class="student-modal-list">
           @for (student of filteredStudents(); track student.id) {
             <button type="button" class="student-modal-row" [class.selected]="selectedStudent()?.id === student.id" (click)="chooseStudent(student)">
-              <strong>{{ student.apellidos }}, {{ student.nombres }}</strong><span>{{ student.dni }} · {{ student.aula }}</span>
+              <span class="student-picker-option"><strong>{{ student.apellidos }}, {{ student.nombres }}</strong><small>{{ student.dni }} · {{ student.aula }}</small></span><span class="student-picker-check" aria-hidden="true">{{ selectedStudent()?.id === student.id ? '✓' : '›' }}</span>
             </button>
           } @empty { <p class="empty">{{ studentsLoading() ? 'Cargando alumnos…' : 'No hay alumnos para esos filtros.' }}</p> }
         </div>
@@ -101,7 +104,7 @@ export class JustificationsPage {
   readonly filtersOpen = signal(false);
   readonly page = signal(0);
   readonly pageSize = 10;
-  readonly appliedFrom = signal(today());
+  readonly appliedFrom = signal(DEFAULT_FROM());
   readonly appliedTo = signal(today());
   readonly filtered = computed(() => this.rows().filter(j =>
     matches(`${j.apellidos} ${j.nombres} ${j.dni}`, this.query().trim()) &&
@@ -129,7 +132,7 @@ export class JustificationsPage {
   ));
   readonly error = signal('');
   day = today();
-  from = today();
+  from = DEFAULT_FROM();
   to = today();
   reason = '';
 
@@ -150,7 +153,7 @@ export class JustificationsPage {
     this.page.set(0);
   }
   resetFilters(): void {
-    this.query.set(''); this.state.set(''); this.from = today(); this.to = today();
+    this.query.set(''); this.state.set(''); this.from = DEFAULT_FROM(); this.to = today();
     this.appliedFrom.set(this.from); this.appliedTo.set(this.to); this.page.set(0);
   }
 

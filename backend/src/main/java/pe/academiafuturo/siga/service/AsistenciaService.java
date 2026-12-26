@@ -217,9 +217,10 @@ public class AsistenciaService {
     @Transactional
     public void resolver(UUID id, boolean aprobar) {
         Map<String, Object> j = db.require("""
-                SELECT j.estado, j.fecha, s.nombres, s.apellidos FROM justificacion j JOIN alumno s ON s.id = j.alumno_id
+                SELECT j.estado, j.fecha, s.nombres, s.apellidos, s.aula_id AS aula FROM justificacion j JOIN alumno s ON s.id = j.alumno_id
                  WHERE j.id = :id FOR UPDATE OF j
                 """, Db.p("id", id), "Justificación no encontrada");
+        AlumnoService.exigirAula(j.get("aula"));
         if (!"PENDIENTE".equals(j.get("estado"))) throw ApiException.conflict("La justificación ya fue resuelta");
         String estado = aprobar ? "APROBADA" : "RECHAZADA";
         db.run("UPDATE justificacion SET estado = :estado, resuelto_por = :user, resuelto_en = now() WHERE id = :id",

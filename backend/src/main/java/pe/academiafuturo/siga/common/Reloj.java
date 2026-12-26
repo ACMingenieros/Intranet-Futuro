@@ -30,6 +30,11 @@ public class Reloj {
         return LocalTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
     }
 
+    /** Rechaza fechas que solo pueden ser un error al escribir, como el año 0206 o 999999. */
+    public void razonable(LocalDate fecha, String mensaje) {
+        if (fecha.getYear() < 2000 || fecha.isAfter(hoy().plusYears(5))) throw ApiException.bad(mensaje);
+    }
+
     public OffsetDateTime ahora() {
         return OffsetDateTime.now(clock);
     }

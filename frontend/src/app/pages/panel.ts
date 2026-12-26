@@ -53,7 +53,8 @@ const DOC_MAX = 12;
         <div class="mark-overlay" (click)="dismiss()">
           <div class="mark-modal" [attr.data-kind]="kind(mark)" role="alertdialog" aria-labelledby="mark-title">
             <div class="mark-band">
-              <span class="mark-symbol" aria-hidden="true">{{ symbol(mark) }}</span>
+              @if (photo(); as src) { <img class="mark-photo" [src]="src" alt="Foto del alumno" /> }
+              @else { <span class="mark-symbol" aria-hidden="true">{{ symbol(mark) }}</span> }
               <h2 id="mark-title">{{ heading(mark) }}</h2>
             </div>
             <div class="mark-content">
@@ -71,9 +72,9 @@ const DOC_MAX = 12;
           <form class="exit-card" data-native-enter (ngSubmit)="unlock()">
             <h2>Panel bloqueado</h2>
             <p>Se bloqueó por falta de uso. Escribe tu contraseña para volver a abrirlo.</p>
-            <label class="field">Contraseña<input type="password" name="unlock" [(ngModel)]="unlockPassword" autocomplete="current-password" /></label>
+            <label class="field">Contraseña de {{ auth.me()?.nombre }}<input type="password" name="unlock" [(ngModel)]="unlockPassword" autocomplete="current-password" /></label>
             @if (lockError()) { <p class="form-error" role="alert">{{ lockError() }}</p> }
-            <div class="form-actions"><button type="submit" class="btn btn-primary">Reabrir panel</button></div>
+            <div class="form-actions"><button type="button" class="btn" (click)="exitLocked()">Cerrar panel</button><button type="submit" class="btn btn-primary">Reabrir panel</button></div>
           </form>
         </div>
       }
@@ -103,13 +104,17 @@ export class PanelPage implements OnDestroy {
   readonly dniError = signal('');
   readonly busy = signal(false);
   readonly result = signal<MarkResult | null>(null);
+  /** Foto del alumno que acaba de marcar, para que el auxiliar vea que es la persona correcta. */
+  readonly photo = signal<string | null>(null);
+  private photoRequest = 0;
   readonly state = signal<PanelState | null>(null);
   readonly problem = signal('');
   readonly exiting = signal(false);
   readonly exitError = signal('');
   password = '';
   unlockPassword = '';
-  readonly locked = signal(false);
+  /** Tras 15 minutos sin uso el servidor solo acepta la contraseña, también si se recarga la página. */
+  readonly locked = signal(this.auth.me()?.panelBloqueado ?? false);
   readonly lockError = signal('');
   /** Diferencia entre el reloj del servidor (el que vale) y el de este equipo. */
   private readonly offset = signal(0);
@@ -132,10 +137,11 @@ export class PanelPage implements OnDestroy {
     };
   });
 
-  constructor() { void this.load(); }
-  ngOnDestroy(): void { clearInterval(this.clockTimer); clearInterval(this.refreshTimer); clearTimeout(this.resultTimer); }
+  constructor() { if (!this.locked()) void this.load(); }
+  ngOnDestroy(): void { clearInterval(this.clockTimer); clearInterval(this.refreshTimer); clearTimeout(this.resultTimer); this.setPhoto(null); }
 
   async load(): Promise<void> {
+    if (this.locked()) return;
     try {
       const state = await this.api.get<PanelState>('/panel/estado');
       this.offset.set(Date.parse(state.ahora) - Date.now());
@@ -154,7 +160,12 @@ export class PanelPage implements OnDestroy {
   }
   erase(): void { this.dniError.set(''); this.dni.update(v => v.slice(0, -1)); }
   clear(): void { this.dniError.set(''); this.dni.set(''); }
-  dismiss(): void { clearTimeout(this.resultTimer); this.result.set(null); }
+  dismiss(): void { clearTimeout(this.resultTimer); this.result.set(null); this.setPhoto(null); }
+  private setPhoto(url: string | null): void {
+    const old = this.photo();
+    if (old) URL.revokeObjectURL(old);
+    this.photo.set(url);
+  }
 
   @HostListener('window:keydown', ['$event'])
   onKey(event: KeyboardEvent): void {
@@ -193,7 +204,15 @@ export class PanelPage implements OnDestroy {
   }
   private show(result: MarkResult): void {
     clearTimeout(this.resultTimer);
+    this.setPhoto(null);
     this.result.set(result);
+    const request = ++this.photoRequest;
+    if (result.alumnoId && ['ASISTIO', 'TARDANZA', 'YA_MARCADO'].includes(result.resultado)) {
+      void this.api.imageUrl(`/panel/foto/${result.alumnoId}`).then(url => {
+        if (url && request === this.photoRequest && this.result() === result) this.setPhoto(url);
+        else if (url) URL.revokeObjectURL(url);
+      });
+    }
     this.resultTimer = setTimeout(() => this.dismiss(), RESULT_MS);
   }
 
@@ -217,9 +236,8 @@ export class PanelPage implements OnDestroy {
 
   async unlock(): Promise<void> {
     if (!this.unlockPassword) return this.lockError.set('Escribe tu contraseña.');
-    const aulaIds = this.state()?.aulas.map(a => a.id) ?? this.auth.me()?.aulas.map(a => a.id) ?? [];
     try {
-      await this.api.post('/panel/abrir', { aulaIds, clave: this.unlockPassword });
+      await this.api.post('/panel/abrir', { clave: this.unlockPassword });
       this.unlockPassword = '';
       this.lockError.set('');
       this.locked.set(false);
@@ -229,6 +247,23 @@ export class PanelPage implements OnDestroy {
       this.lockError.set(errorText(e));
       this.unlockPassword = '';
     }
+  }
+
+  /** Cierra desde el bloqueo con la misma contraseña (por ejemplo, si el turno ya terminó y hoy no hay más clases). */
+  async exitLocked(): Promise<void> {
+    if (!this.unlockPassword) return this.lockError.set('Escribe tu contraseña.');
+    try {
+      await this.api.post('/panel/salir', { clave: this.unlockPassword });
+      await this.leave();
+    } catch (e) {
+      this.lockError.set(errorText(e));
+      this.unlockPassword = '';
+    }
+  }
+  private async leave(): Promise<void> {
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    await this.auth.loadMe();
+    await this.router.navigateByUrl('/marcar');
   }
 
   openExit(): void {
@@ -241,9 +276,7 @@ export class PanelPage implements OnDestroy {
     if (!this.password) return this.exitError.set('Escribe tu contraseña.');
     try {
       await this.api.post('/panel/salir', { clave: this.password });
-      if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
-      await this.auth.loadMe();
-      await this.router.navigateByUrl('/marcar');
+      await this.leave();
     } catch (e) {
       this.exitError.set(errorText(e));
       this.password = '';

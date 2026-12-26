@@ -1,6 +1,7 @@
 package pe.academiafuturo.siga.service;
 
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -51,6 +52,27 @@ public class NotificacionService {
                      ORDER BY a.nombre
                     """, Db.p("todas", user.todasLasAulas(), "aulas", Db.ids(user.aulas()), "hoy", hoy))) {
                 items.add(Map.of("tipo", "LISTA_SIN_TOMAR", "texto", "Hoy no se tomó la lista de " + a.get("aula")));
+            }
+        }
+
+        // Sin clases programadas el panel no abre: se avisa antes de que el periodo termine.
+        if (user.puede(Permiso.HORARIOS_GESTIONAR)) {
+            DateTimeFormatter dmy = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+            for (Map<String, Object> a : db.list("""
+                    SELECT a.nombre AS aula, max(h.fecha_fin) AS fin
+                      FROM aula a LEFT JOIN calendario_clase h ON h.aula_id = a.id
+                     WHERE a.activa AND (CAST(:todas AS boolean) OR a.id IN (:aulas))
+                       AND EXISTS (SELECT 1 FROM alumno s WHERE s.aula_id = a.id AND s.estado = 'ACTIVA')
+                     GROUP BY a.id, a.nombre
+                    HAVING max(h.fecha_fin) IS NULL OR max(h.fecha_fin) <= :limite
+                     ORDER BY a.nombre
+                    """, Db.p("todas", user.todasLasAulas(), "aulas", Db.ids(user.aulas()), "limite", hoy.plusDays(7)))) {
+                LocalDate fin = (LocalDate) a.get("fin");
+                if (fin == null || fin.isBefore(hoy))
+                    items.add(Map.of("tipo", "CALENDARIO_VACIO", "texto", a.get("aula") + " no tiene clases programadas: el panel no abrirá"));
+                else
+                    items.add(Map.of("tipo", "CALENDARIO_VENCE", "texto", "Las clases de " + a.get("aula") + " terminan el "
+                            + dmy.format(fin) + ": programa el siguiente periodo"));
             }
         }
 

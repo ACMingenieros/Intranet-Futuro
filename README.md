@@ -74,10 +74,10 @@ Después se sube a `origin/Marcos`. No se commitean `.env`, respaldos ni claves.
 
 - Servidor: `backend/`, con las variables `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`, `JWT_SECRET` y `BOOTSTRAP_ADMIN_PASSWORD`; `mvnw spring-boot:run`.
 - Interfaz: `frontend/`, `npm ci` y `npm start` (http://localhost:4200, redirige `/api` al puerto 8080). Pruebas: `npm test`.
-- Pruebas de la API: **pendiente.** La suite `pruebas/api_test.py` se quitó del repositorio y no tiene reemplazo todavía.
+- Pruebas de la API: `python pruebas/api_test.py http://localhost:8080`, siempre contra una base vacía y nunca contra la real (se detiene si encuentra aulas o estudiantes). Las instrucciones están al inicio del archivo.
 - Reglas del negocio: `docs/intranet-academia.md`. Roles, permisos y portal del estudiante: `docs/roles-y-permisos.md`.
 
 ## Si se pierde la contraseña del superadministrador
 
-Otro superadministrador puede restablecerla. Si no hay otro: en la base ejecuta `UPDATE usuario SET activo = FALSE WHERE rol = 'SUPERADMIN';`,
+Otro superadministrador puede restablecerla. Si no hay otro: en la base ejecuta `UPDATE usuario SET activo = FALSE WHERE rol_id = (SELECT id FROM rol WHERE superadmin);`,
 cambia en `.env` `BOOTSTRAP_ADMIN_LOGIN` por un usuario nuevo (y la contraseña) y reinicia.

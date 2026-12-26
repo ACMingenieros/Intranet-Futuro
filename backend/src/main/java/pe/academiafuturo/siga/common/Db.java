@@ -12,6 +12,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
+import org.springframework.jdbc.core.ColumnMapRowMapper;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
@@ -51,6 +54,20 @@ public class Db {
 
     public List<Map<String, Object>> list(String sql) {
         return list(sql, Map.of());
+    }
+
+    /**
+     * Entrega las filas de a una, sin juntar la tabla entera en memoria. Necesita una transacción abierta:
+     * sin ella el controlador de PostgreSQL trae todo de golpe.
+     */
+    public void cada(String sql, Map<String, Object> params, Consumer<Map<String, Object>> fila) {
+        ColumnMapRowMapper mapper = new ColumnMapRowMapper();
+        RowCallbackHandler handler = rs -> {
+            Map<String, Object> row = new LinkedHashMap<>();
+            mapper.mapRow(rs, 0).forEach((key, value) -> row.put(key, convert(value, reloj.zona())));
+            fila.accept(row);
+        };
+        jdbc.sql(sql).withFetchSize(1000).params(params).query(handler);
     }
 
     public Optional<Map<String, Object>> one(String sql, Map<String, Object> params) {

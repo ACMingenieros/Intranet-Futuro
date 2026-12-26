@@ -28,7 +28,7 @@ public class SistemaService {
         var p = Db.p("todas", user.todasLasAulas(), "aulas", Db.ids(user.aulas()), "hoy", reloj.hoy());
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("fecha", reloj.hoy());
-        out.put("aulas", db.list("""
+        out.put("aulas", !user.puede(Permiso.AULAS_VER) ? List.of() : db.list("""
                 SELECT a.id, a.nombre, a.hora_entrada AS "horaEntrada",
                        count(s.id) AS alumnos,
                        count(m.id) FILTER (WHERE m.estado = 'ASISTIO') AS asistidos,
